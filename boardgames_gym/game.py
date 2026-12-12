@@ -295,13 +295,19 @@ class Game(abc.ABC):
         return None
 
     def mark_move(self, state: State, move: str) -> Mark:
-        """How ``move`` is pointed at as a candidate. The default: the cell of a move that is
-        one pick, an arrow from the first cell picked to the last otherwise."""
-        cells = {cell.id for cell in self.board().cells}
-        picked = [pick for pick in self.picks(state, move) if pick in cells]
-        if len(picked) >= 2:
-            return Mark("arrow", (picked[0], picked[-1]))
-        return Mark("cell", tuple(picked))
+        """How ``move`` is pointed at as a candidate. The default: an arrow from the first
+        cell picked to the last when it picks several; the cell or the tile of a move that
+        picks one; and for a move that picks neither (a disc dropped in a column), the first
+        cell it changes."""
+        board = self.board()
+        cells = {cell.id for cell in board.cells}
+        picks = self.picks(state, move)
+        on_cells = [pick for pick in picks if pick in cells]
+        if len(on_cells) >= 2:
+            return Mark("arrow", (on_cells[0], on_cells[-1]))
+        tiles = {tile.id for tile in board.tiles}
+        on_spots = [pick for pick in picks if pick in cells or pick in tiles]
+        return Mark("cell", tuple(on_spots[:1] or changed_cells(self, state, move)[:1]))
 
     def move_label(self, state: State, move: str) -> str:
         """``move`` as the screen writes it."""
@@ -341,6 +347,14 @@ class Game(abc.ABC):
     def features(self, state: State) -> dict[str, float | int | str]:
         """What a trial design may match problems on: counts of pieces, of legal moves."""
         return {}
+
+
+def changed_cells(game: Game, state: State, move: str) -> tuple[str, ...]:
+    """The cells on which something else stands once ``move`` is played, in the board's
+    order."""
+    before, after = game.pieces(state), game.pieces(game.apply(state, move))
+    return tuple(cell.id for cell in game.board().cells
+                 if before.get(cell.id) != after.get(cell.id))
 
 
 def as_piece(piece: Piece | str) -> Piece:

@@ -215,16 +215,17 @@ class Painter:
     def _strip(self, surface: pygame.Surface, scene: Scene) -> None:
         left, top, width, height = scene.strip
         size = round(height * 0.36)
-        rows = 2 if scene.options else 1
-        first = top + height // (2 * rows)
+        # Two rows when the options, or a banner beside the words, need the second one.
+        two_rows = bool(scene.options) or bool(scene.prompt and scene.banner)
+        first, second = top + height // (4 if two_rows else 2), top + 3 * height // 4
         if scene.prompt:
             self._write(surface, scene.prompt, (left, first), size, DIM_TEXT, anchor="left")
         if scene.banner:
-            self._write(surface, scene.banner, (left + width // 2, first), round(size * 1.15),
-                        TEXT, bold=True)
+            self._write(surface, scene.banner, (left + width // 2, second if two_rows else first),
+                        round(size * 1.15), TEXT, bold=True)
         x = left
         for option in scene.options:
-            y = top + 3 * height // 4
+            y = second
             label = self._font(True, size).render(f" {option.button} ", True, (24, 24, 24),
                                                   PICKED if option.focused else CANDIDATE)
             surface.blit(label, label.get_rect(midleft=(x, y)))

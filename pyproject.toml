@@ -28,7 +28,8 @@ Repository = "https://github.com/hyruuk/boardgames-gym"
 include = ["boardgames_gym*"]
 
 [tool.setuptools.package-data]
-boardgames_gym = ["fonts/*.ttf", "fonts/LICENSE-DejaVu"]
+boardgames_gym = ["fonts/*.ttf", "fonts/LICENSE-DejaVu", "games/*/packs/*.jsonl",
+                  "games/*/packs/*.jsonl.gz", "games/*/packs/*.toml"]
 
 [dependency-groups]
 dev = [

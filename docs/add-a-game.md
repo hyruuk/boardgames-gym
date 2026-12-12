@@ -69,6 +69,21 @@ Read the [rules for changing this repository](../AGENTS.md) first. They are shor
 - **`apply` refuses what is not legal** with a `ValueError`. The suite tries one.
 - **An episode takes every button as held when it starts.** A script that presses on the first tick sees nothing happen. Step once with no button first, as `MoveActions` does.
 
+## Give the game problems
+
+A game's packs are files in `boardgames_gym/games/<name>/packs/`. [problems.md](problems.md) gives the formats and the keys.
+
+1. Write a module that makes the problems, `boardgames_gym/games/<name>/problems.py`. `games/kinarow/problems.py` is the example.
+2. Keep a problem only when its answer is proved: by the rules, by a search, or by its source.
+3. Draw everything from one seed with `boardgames_gym.core.rng.Draws`. The module then writes the same files each time.
+4. Give each problem its `covariates`, its `labels` and its `provenance`.
+5. Write the packs with `boardgames_gym.problems.files.save`. Give the header the `game`, its `rules` and the `licence`.
+6. Add an entry for each pack file to `PROVENANCE.toml`, with its `generator` or its `source`.
+7. Run `uv run boardgames-check <name> -k problems`. Correct what it reports.
+8. Test that the shipped files are what the module writes, as `tests/test_problems.py` does.
+
+Problems from elsewhere follow rule 6 of `AGENTS.md`: use them only if their source states an open licence, and record it.
+
 ## What comes with later versions
 
-Problems (a position, a goal, a time limit, one attempt an episode) with their packs and the tools to build controlled trials from them, bots that search, and a play window. This guide will give their steps when they are here.
+The tools to build controlled trials from a bank of problems, bots that search, and a play window. This guide will give their steps when they are here.

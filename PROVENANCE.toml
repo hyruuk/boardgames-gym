@@ -43,3 +43,27 @@ author = "Bitstream, Inc.; Tavmjong Bah; the DejaVu fonts team"
 licence = "Bitstream-Vera"
 fetched = "2026-12-12"
 sha256 = "7a083b136e64d064794c3419751e5c7dd10d2f64c108fe5ba161eae5e5958a93"
+
+[[file]]
+path = "boardgames_gym/games/kinarow/packs/tictactoe.jsonl"
+what = "Problems of k in a row, each answer proved by the rules: win, block, judge, locate."
+generator = "python -m boardgames_gym.games.kinarow.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "1ebd97853c4e7c3976e7d61e5a1ca09b4d482e3ae7fe2e4bde6cf36bdd49f557"
+
+[[file]]
+path = "boardgames_gym/games/kinarow/packs/fourinarow.jsonl"
+what = "Problems of k in a row, each answer proved by the rules: win, block, judge, locate."
+generator = "python -m boardgames_gym.games.kinarow.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "e29484df2445b1190b6c78388da4a93c685f485757f3ccf5a85b007c961db5c1"
+
+[[file]]
+path = "boardgames_gym/games/kinarow/packs/connectfour.jsonl"
+what = "Problems of k in a row, each answer proved by the rules: win, block, judge, locate."
+generator = "python -m boardgames_gym.games.kinarow.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "fdbd0443b2676d55f69b08dcaf4661f9b4f1df67c314efc97cabcf9309dde0c9"

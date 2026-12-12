@@ -1,17 +1,29 @@
-"""``BoardEnv``: any registered game against a bot, played with twelve buttons, tick by tick.
+"""``BoardEnv``: any registered game, played with twelve buttons, tick by tick: whole games
+against a bot, or attempts at problems, one an episode.
 
 One env class serves every game. It steps at a fixed rate (``fps`` ticks a second) and reads
 no clock: a second is ``fps`` ticks, whatever the time on the wall. An action is the twelve
 buttons of :mod:`boardgames_gym.core.buttons`, each held or not during the tick; the env
 turns them into presses and the presses into picks, a cursor and moves
-(:mod:`boardgames_gym.core.picks`). The same seed and the same actions give the same episode,
-in another process too.
+(:mod:`boardgames_gym.core.picks`). The same arguments, seed and actions give the same
+episode, in another process too.
 
-An episode is one game. It goes through phases, each lasting a whole number of ticks:
-``fixation`` (a cross, if asked for), then ``response`` (the participant's move: the only
-phase that takes input) and ``reply`` (the bot's move, played ``reply_seconds`` after the
-participant's, or a move the rules force) in turn, then ``feedback`` (the result stays on the
-screen) and ``done``, the tick the episode is terminated on.
+An episode goes through phases, each lasting a whole number of ticks:
+
+``fixation``
+    A cross, if asked for (``fixation_seconds``).
+``preview``
+    A problem's position, before anything can be answered (``preview_seconds``).
+``response``
+    The participant's turn: the only phase that takes input. With a time limit
+    (``response_seconds``, or a problem's own), a problem not answered in time is failed.
+``reply``
+    A move that is not the participant's waits here, then is played: the bot's, a move the
+    rules force, a move of a problem's script (``reply_seconds``).
+``feedback``
+    The result stays on the screen (``feedback_seconds``).
+``done``
+    The tick the episode is terminated on.
 """
 
 from __future__ import annotations
@@ -20,33 +32,45 @@ import dataclasses
 import importlib.metadata
 import inspect
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import gymnasium
 import numpy as np
 
 from .bots.registry import DEFAULT_BOT, make, resolve
-from .core.buttons import BACK, BUTTON_COUNT, BUTTONS, NEXT, SELECT, Buttons
+from .core.buttons import (BACK, BUTTON_COUNT, BUTTONS, DIRECTIONS, NEXT, OPTIONS, SELECT,
+                           Buttons)
 from .core.picks import PickTree, Selection, middle, pick_tree, reading_order
 from .core.rng import Draws, mix
-from .game import CHANCE, Game, as_piece, grid_shape, make_game
+from .game import CHANCE, Game, as_piece, changed_cells, grid_shape, make_game
+from .problems.files import CHECKED_WHOLE, find
+from .problems.model import Pack, Problem, check, mover_of
+from .problems.order import ORDERS, index_at
 from .render.layout import FRAME_SIZE, Layout, make_layout
 from .render.scene import Option, Scene
 
 #: The phases of an episode, in the order of their numbers in an observation.
-PHASES = ("fixation", "response", "reply", "feedback", "done")
-#: What an episode ends as, for the participant.
-OUTCOMES = ("won", "lost", "draw")
+PHASES = ("fixation", "preview", "response", "reply", "feedback", "done")
+#: What an episode ends as, for the participant: a game, then an attempt at a problem.
+OUTCOMES = ("won", "lost", "draw", "passed", "failed")
+#: What the feedback phase shows of an attempt: whether it was right, the right answer too,
+#: or nothing.
+FEEDBACKS = ("outcome", "solution", "none")
+#: What follows a wrong move or a wrong target: the attempt is failed, or goes on.
+ON_WRONG = ("fail", "retry")
 #: The fields of :meth:`BoardEnv.sample`, in order.
 SAMPLE_FIELDS = ("tick", "phase", "position", "to_move", "side", "ply", "cursor", "picked",
                  "focus", "asking", "move", "move_by", "events", "early_presses", "rt_ticks",
-                 "outcome", "reason")
+                 "outcome", "reason", "problem", "format", "step", "chosen")
 #: What a draw is for, mixed with an episode's root to seed it.
 _FOR_SIDE, _FOR_FIXATION, _FOR_CHANCE, _FOR_BOT = 1, 2, 3, 4
 #: The savestate's layout: a state of another number is refused.
-_STATE_SCHEMA = 1
+_STATE_SCHEMA = 2
+#: The word the feedback phase shows for the reason an attempt ended.
+_FEEDBACK_WORDS = {"solved": "correct", "timeout": "too late"}
 
 
 @dataclass
@@ -55,14 +79,21 @@ class _Episode:
 
     :ivar root: the number every draw of the episode follows from.
     :ivar side: the participant's player.
-    :ivar start: the position the game started from, as text.
+    :ivar start: the position the episode started from, as text.
     :ivar moves: the moves played, drawn and forced ones included.
-    :ivar movers: who played each: ``participant``, ``bot``, ``chance`` or ``forced``.
+    :ivar movers: who played each: ``participant``, ``bot``, ``script``, ``chance`` or
+        ``forced``.
     :ivar phase_tick: ticks spent in the phase.
     :ivar opened_at: the tick the response window opened on.
+    :ivar limit_ticks: ticks a response window stays open for at most; 0 for no limit.
     :ivar reply: the move that waits to be played, who plays it and the tick it is played on.
     :ivar last_cells: the cells of the move played last.
     :ivar move: the moves played on the latest tick, a space between them.
+    :ivar problem: the place in the pack of the problem attempted; -1 in a game.
+    :ivar place: where the episode is in the order of the pack's problems; -1 in a game.
+    :ivar step: how many moves of the problem's setup and line are played.
+    :ivar chosen: the answer given on the latest tick: a move, an option's move, yes or no,
+        a target.
     """
 
     root: int
@@ -76,6 +107,7 @@ class _Episode:
     phase: str = "fixation"
     phase_tick: int = 0
     opened_at: int = 0
+    limit_ticks: int = 0
     picked: list[str] = field(default_factory=list)
     focus: str | None = None
     asking: str | None = None
@@ -92,10 +124,15 @@ class _Episode:
     rt_ticks: int = -1
     outcome: str = ""
     reason: str = ""
+    problem: int = -1
+    place: int = -1
+    step: int = 0
+    previewed: bool = False
+    chosen: str = ""
 
 
 class BoardEnv(gymnasium.Env):
-    """A registered game against a bot.
+    """A registered game: against a bot, or as attempts at the problems of a pack.
 
     An action is ``MultiBinary(12)``: the buttons of
     :data:`boardgames_gym.core.buttons.BUTTONS`, each held (1) or not (0) during the tick. A
@@ -105,38 +142,64 @@ class BoardEnv(gymnasium.Env):
 
     An observation is a dict: ``board`` (the game's own: by default one plane a piece code,
     holding how many stand on each cell), ``marks`` (four planes over the cells: the cursor,
-    the picks, what can be picked now, the last move), ``phase`` (its number in
-    :data:`PHASES`), ``to_move`` (the player to move; the number of players when nobody is)
-    and ``options`` (which option buttons do something now).
+    the picks, what is pointed at or can be picked now, the last move), ``phase`` (its
+    number in :data:`PHASES`), ``to_move`` (the player to move; the number of players when
+    nobody is) and ``options`` (which option buttons do something now).
 
-    The reward is 1 on the tick the participant wins, -1 on the tick they lose, 0 otherwise.
-    The episode terminates when the ``feedback`` phase is over; it is never truncated.
+    **A game** (``problems`` is None). An episode is one game against ``opponent``. The
+    reward is 1 on the tick the participant wins, -1 on the tick they lose, 0 otherwise.
+
+    **Problems** (``problems`` names a pack). An episode is one attempt at one problem:
+    ``reset(seed=s)`` plays the problem at place ``s`` of the pack's order (``order``; a
+    reset without a seed plays the one after the last), and
+    ``reset(options={"problem": id_or_place})`` plays the one it names, whatever the seed.
+    The participant is the player to move in the problem. The reward is 1 on the tick the
+    attempt is passed, 0 otherwise.
+
+    Either way the episode terminates when the ``feedback`` phase is over; it is never
+    truncated.
 
     :param game: the registered game's name (``kinarow``). The env ids give it, with the
         game's rules: ``gymnasium.make("ConnectFour-v0")``.
     :param fps: ticks a second. Every argument in seconds is turned into ticks with it.
-    :param opponent: the bot the participant plays against, by its spec (``random``).
-    :param side: the participant's player: its number, its name (``black``), or ``random``
-        (drawn from the episode's seed).
-    :param fixation_seconds: how long the cross stays before the game; a number, or a
+    :param opponent: in a game, the bot the participant plays against, by its spec.
+    :param side: in a game, the participant's player: its number, its name (``black``), or
+        ``random`` (drawn from the episode's seed).
+    :param problems: a pack of the game's own by its name, a pack file by its path, or the
+        problems themselves as a list of tables; None for games.
+    :param order: how the pack's problems follow each other: ``sequence`` or ``shuffle``.
+    :param fixation_seconds: how long the cross stays before anything else; a number, or a
         ``[low, high]`` range a length is drawn from, a tick as likely as another.
-    :param reply_seconds: how long after the participant's move the bot's is played; at least
-        one tick.
+    :param preview_seconds: how long a problem's position is shown before it can be answered.
+    :param response_seconds: how long a problem may take to answer, each time the
+        participant is asked; None for as long as it takes. A problem's own ``time_limit``
+        comes first.
+    :param reply_seconds: how long a move that is not the participant's waits before it is
+        played; at least one tick.
     :param feedback_seconds: how long the result stays on the screen before the episode ends.
+    :param feedback: what an attempt's feedback shows: one of :data:`FEEDBACKS`.
+    :param on_wrong: what follows a wrong move or a wrong target: one of :data:`ON_WRONG`.
+    :param yes_option: the option button that says yes to a ``judge`` problem, 1 or 2; the
+        other one says no.
     :param show_targets: whether what can be picked now is marked on the board.
     :param show_last_move: whether the move played last is marked.
     :param option_labels: what the four option buttons are called on the participant's device.
     :param render_mode: None, or ``"rgb_array"`` for frames.
     :param render_size: a frame's width and height, in pixels.
     :param rules: every other argument is a rule of the game, which the game checks.
-    :raises ValueError: an argument is out of range, or the game refuses its rules.
+    :raises ValueError: an argument is out of range, the game refuses its rules, or the pack
+        is not one of this game's with these rules.
     """
 
     metadata = {"render_modes": ["rgb_array"], "render_fps": 60}
 
     def __init__(self, game: str, *, fps: float = 60, opponent: str = DEFAULT_BOT,
-                 side: int | str = 0, fixation_seconds: float | Sequence[float] = 0.0,
+                 side: int | str = 0,
+                 problems: str | Path | Sequence[Mapping[str, Any]] | None = None,
+                 order: str = "sequence", fixation_seconds: float | Sequence[float] = 0.0,
+                 preview_seconds: float = 0.0, response_seconds: float | None = None,
                  reply_seconds: float = 0.8, feedback_seconds: float = 1.0,
+                 feedback: str = "outcome", on_wrong: str = "fail", yes_option: int = 1,
                  repeat_delay_seconds: float = 0.4, repeat_interval_seconds: float = 0.12,
                  show_targets: bool = False, show_last_move: bool = True,
                  option_labels: Sequence[str] = ("1", "2", "3", "4"),
@@ -160,7 +223,20 @@ class BoardEnv(gymnasium.Env):
         self._side = self._side_named(side)
         self._opponent = resolve(opponent, self._game)
         self._bot = make(self._opponent, self._game)
+        self._pack: Pack | None = None if problems is None else find(self._game, problems)
+        for name, value, allowed in (("order", order, ORDERS), ("feedback", feedback, FEEDBACKS),
+                                     ("on_wrong", on_wrong, ON_WRONG),
+                                     ("yes_option", yes_option, (1, 2))):
+            if isinstance(value, bool) or value not in allowed:
+                raise ValueError(f"{name} {value!r}: one of {list(allowed)}")
+        self._order, self._feedback, self._on_wrong = order, feedback, on_wrong
+        self._yes_option = yes_option
+        self._place = -1
         self._fixation_range = self._fixation_ticks(fixation_seconds)
+        self._preview_ticks = self._ticks("preview_seconds", preview_seconds)
+        self._response_ticks = 0
+        if response_seconds is not None:
+            self._response_ticks = max(self._ticks("response_seconds", response_seconds), 1)
         self._reply_ticks = max(self._ticks("reply_seconds", reply_seconds), 1)
         self._feedback_ticks = self._ticks("feedback_seconds", feedback_seconds)
         self._repeat_delay = self._ticks("repeat_delay_seconds", repeat_delay_seconds)
@@ -198,16 +274,36 @@ class BoardEnv(gymnasium.Env):
 
     def reset(self, *, seed: int | None = None,
               options: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+        """:raises ValueError: ``options`` names a problem the pack does not have, or names
+        one in an env that plays games."""
         super().reset(seed=seed)
         root = int(self.np_random.integers(0, 2 ** 62))
-        side = self._side
-        if side is None:
-            side = Draws(mix(root, _FOR_SIDE)).below(self._game.players)
         low, high = self._fixation_range
-        self._state = self._game.initial()
-        self._episode = episode = _Episode(
-            root, side, self._game.encode(self._state), middle(self._layout(side)),
-            fixation_ticks=low + Draws(mix(root, _FOR_FIXATION)).below(high - low + 1))
+        fixation = low + Draws(mix(root, _FOR_FIXATION)).below(high - low + 1)
+        if self._pack is None:
+            if options and "problem" in options:
+                raise ValueError("options: problem: this env plays games; give it problems")
+            side = self._side
+            if side is None:
+                side = Draws(mix(root, _FOR_SIDE)).below(self._game.players)
+            self._state = self._game.initial()
+            episode = _Episode(root, side, self._game.encode(self._state),
+                               middle(self._layout(side)), fixation_ticks=fixation)
+        else:
+            place, index = self._place_and_index(seed, options)
+            problem = self._pack.problems[index]
+            if len(self._pack.problems) > CHECKED_WHOLE:
+                check(self._game, problem)
+            self._place = place
+            self._state = self._game.decode(problem.position)
+            side = self._solver(problem)
+            limit = self._response_ticks
+            if problem.time_limit is not None:
+                limit = max(round(problem.time_limit * self._fps), 1)
+            episode = _Episode(root, side, problem.position, middle(self._layout(side)),
+                               fixation_ticks=fixation, limit_ticks=limit, problem=index,
+                               place=place)
+        self._episode = episode
         self._buttons = Buttons(self._repeat_delay, self._repeat_interval, episode.held,
                                 episode.since)
         self._selection = Selection(episode.cursor, episode.picked)
@@ -227,15 +323,22 @@ class BoardEnv(gymnasium.Env):
             raise ValueError(f"an action is {BUTTON_COUNT} buttons, not {np.shape(action)}")
         episode.tick += 1
         episode.phase_tick += 1
-        episode.move, episode.move_by, episode.events, episode.rt_ticks = "", "", [], -1
+        episode.move, episode.move_by, episode.events = "", "", []
+        episode.rt_ticks, episode.chosen = -1, ""
         pressed, episode.early_presses = self._buttons.read(
             buttons, accept=episode.phase == "response")
         reward = 0.0
         if episode.phase == "fixation":
             if episode.phase_tick >= episode.fixation_ticks:
                 reward = self._go_on()
+        elif episode.phase == "preview":
+            if episode.phase_tick >= self._preview_ticks:
+                reward = self._go_on()
         elif episode.phase == "response":
             reward = self._obey(pressed)
+            if (episode.phase == "response" and episode.limit_ticks
+                    and episode.tick - episode.opened_at >= episode.limit_ticks):
+                reward = self._finish("failed", "timeout")
         elif episode.phase == "reply":
             if episode.tick >= episode.reply_at:
                 move, by, episode.reply = episode.reply, episode.reply_by, None
@@ -264,6 +367,16 @@ class BoardEnv(gymnasium.Env):
 
     # ---- what the env says of itself ---------------------------------------------------
 
+    @property
+    def game(self) -> Game:
+        """The game the env plays, with its rules."""
+        return self._game
+
+    @property
+    def pack(self) -> Pack | None:
+        """The pack whose problems the env plays attempts at, or None when it plays games."""
+        return self._pack
+
     def contents(self) -> Scene:
         """What the frame of the latest ``reset`` or ``step`` shows, as data."""
         episode = self._started()
@@ -281,43 +394,54 @@ class BoardEnv(gymnasium.Env):
         pieces = tuple((spot.id, self._game.piece_codes[as_piece(standing[spot.id]).code],
                         as_piece(standing[spot.id]).count)
                        for spot in layout.spots if spot.id in standing)
-        responding = episode.phase == "response"
-        pickable = self._tree.targets(tuple(episode.picked)) if responding else ()
         spots = {spot.id for spot in layout.spots}
+        with_cursor = episode.phase == "response" and self._format() in ("game", "play",
+                                                                         "locate")
         return Scene(
-            **scene, pieces=pieces, cursor=episode.cursor if responding else None,
+            **scene, pieces=pieces, cursor=episode.cursor if with_cursor else None,
             picked=tuple(pick for pick in episode.picked if pick in spots),
-            targets=tuple(target for target in pickable
-                          if target in spots) if self._show_targets else (),
+            targets=tuple(target for target in self._pointed_at() if target in spots),
             last_move=tuple(episode.last_cells) if self._show_last_move else (),
-            options=self._options(pickable), prompt=self._prompt(), banner=self._banner())
+            marks=self._marks(), options=self._options(), prompt=self._prompt(),
+            banner=self._banner())
 
     def sample(self) -> dict[str, Any]:
         """The state to log for analysis, after the latest ``reset`` or ``step``: each of
-        :attr:`sample_fields`. ``position`` is the game's state as text; ``to_move`` the
-        player to move, or -1 when the game is over; ``ply`` the moves played so far;
+        :attr:`sample_fields`.
+
+        ``position`` is the game's state as text; ``to_move`` the player to move, or -1 when
+        nobody is; ``side`` the participant's player; ``ply`` the moves played so far;
         ``cursor``, ``picked`` (a space between the picks), ``focus`` and ``asking`` where
-        the participant is in entering a move; ``move`` and ``move_by`` the moves played on
-        this tick and who played each (``participant``, ``bot``, ``chance``, ``forced``), a
-        space between them; ``events`` what the presses of this tick did, in order, a space
-        between them; ``early_presses`` the buttons that went down on this tick while the
-        env took no input; ``rt_ticks`` on the tick of the participant's move, the ticks
-        since the response window opened, else -1; ``outcome`` (``won``, ``lost``, ``draw``
-        or "") and ``reason`` how the game ended."""
+        the participant is in entering a move. ``move`` and ``move_by`` are the moves played
+        on this tick and who played each (``participant``, ``bot``, ``script``, ``chance``,
+        ``forced``), a space between them; ``events`` what the presses of this tick did, in
+        order, a space between them; ``early_presses`` the buttons that went down on this
+        tick while the env took no input. On the tick of an answer, ``rt_ticks`` is the
+        ticks since the response window opened and ``chosen`` the answer (a move, yes or no,
+        a target); else -1 and "". ``outcome`` (one of :data:`OUTCOMES`, or "") and
+        ``reason`` say how the episode ended. ``problem`` is the problem attempted, as
+        ``PACK/ID``, ``format`` its format (``game`` in a game) and ``step`` how many moves
+        of its setup and line are played.
+        """
         episode = self._started()
         mover = self._game.to_move(self._state)
+        problem = self._problem()
         values = (episode.tick, episode.phase, self._game.encode(self._state),
-                  -1 if mover is None else mover, episode.side, len(episode.moves),
-                  episode.cursor, " ".join(episode.picked), episode.focus or "",
-                  episode.asking or "", episode.move, episode.move_by, " ".join(episode.events),
-                  episode.early_presses, episode.rt_ticks, episode.outcome, episode.reason)
+                  -1 if mover is None or mover == CHANCE else mover, episode.side,
+                  len(episode.moves), episode.cursor, " ".join(episode.picked),
+                  episode.focus or "", episode.asking or "", episode.move, episode.move_by,
+                  " ".join(episode.events), episode.early_presses, episode.rt_ticks,
+                  episode.outcome, episode.reason,
+                  "" if problem is None else f"{self._pack.name}/{problem.id}",
+                  self._format(), episode.step, episode.chosen)
         return dict(zip(SAMPLE_FIELDS, values, strict=True))
 
     def provenance(self) -> dict[str, Any]:
         """What an episode depends on besides its seed and its actions: the package's version,
         the game and its rules, the tick rate and every length in ticks, the buttons, the
-        opponent, and what an episode replays from (``replay``: ``"seed and actions"`` when
-        the opponent is deterministic)."""
+        opponent, the pack with its hash and its order, and what an episode replays from
+        (``replay``: ``"seed and actions"`` when the opponent is deterministic)."""
+        pack = self._pack
         return {
             "boardgames_gym_version": importlib.metadata.version("boardgames-gym"),
             "game": self._game.name, "rules": self._game.describe(), "fps": self._fps,
@@ -326,37 +450,89 @@ class BoardEnv(gymnasium.Env):
             "opponent": self._opponent.record(),
             "replay": ("seed and actions" if self._opponent.deterministic
                        else "seed, actions and returned moves"),
-            "ticks": {"fixation": list(self._fixation_range), "reply": self._reply_ticks,
+            "problems": None if pack is None else {
+                "pack": pack.name, "sha256": pack.sha256, "count": len(pack.problems),
+                "order": self._order, "header": dict(pack.header)},
+            "ticks": {"fixation": list(self._fixation_range), "preview": self._preview_ticks,
+                      "response": self._response_ticks, "reply": self._reply_ticks,
                       "feedback": self._feedback_ticks, "repeat_delay": self._repeat_delay,
                       "repeat_interval": self._repeat_interval},
+            "feedback": self._feedback, "on_wrong": self._on_wrong,
+            "yes_option": self._yes_option,
             "show_targets": self._show_targets, "show_last_move": self._show_last_move,
             "option_labels": list(self._option_labels), "render_size": list(self._size),
         }
 
-    @property
-    def game(self) -> Game:
-        """The game the env plays, with its rules."""
-        return self._game
+    # ---- for agents: what can be answered, and the buttons that answer it --------------
 
     def legal_moves(self) -> list[str]:
-        """The moves the participant may play now; none outside the ``response`` phase."""
+        """The moves the participant may enter now: the game's legal moves while a move is
+        asked for (in a game, or in a ``play`` problem); none otherwise."""
         episode = self._started()
-        return self._game.legal_moves(self._state) if episode.phase == "response" else []
+        if episode.phase == "response" and self._format() in ("game", "play"):
+            return self._game.legal_moves(self._state)
+        return []
 
-    def presses(self, move: str) -> list[int]:
-        """The buttons that play ``move`` from where the selection is now, to press one after
-        the other, each let go before the next: ``back`` for each pick already made, then for
-        each pick of the move ``next`` until it is reached and ``select``, and ``select``
-        once more for a move that asks "sure?". An agent that thinks in moves plays with them
+    def answers(self) -> list[str]:
+        """What the participant may answer now, whatever is asked: the legal moves; the
+        candidates' moves of a ``choice`` problem; ``yes`` and ``no``; the cells and tiles a
+        ``locate`` problem's cursor can select. None outside the ``response`` phase."""
+        episode = self._started()
+        if episode.phase != "response":
+            return []
+        form, problem = self._format(), self._problem()
+        if form == "choice":
+            return [candidate.move for candidate in problem.candidates]
+        if form == "judge":
+            return ["yes", "no"]
+        if form == "locate":
+            return [spot.id for spot in self._layout(episode.side).spots]
+        return self._game.legal_moves(self._state)
+
+    def solution(self) -> str:
+        """The right answer to what a problem asks now: one of :meth:`answers`.
+
+        :raises ValueError: nothing is asked now, or the env plays a game, which has none.
+        """
+        episode, problem = self._started(), self._problem()
+        if problem is None or episode.phase != "response":
+            raise ValueError("no problem asks for an answer now")
+        if problem.format == "choice":
+            return next(candidate.move for candidate in problem.candidates if candidate.correct)
+        if problem.format == "judge":
+            return "yes" if problem.answer else "no"
+        if problem.format == "locate":
+            return problem.target
+        return (problem.setup + problem.line)[episode.step]
+
+    def presses(self, answer: str) -> list[int]:
+        """The buttons that give ``answer`` from where the selection is now, to press one
+        after the other, each let go before the next.
+
+        For a move: ``back`` for each pick already made, then for each pick of the move
+        ``next`` until it is reached and ``select``, and ``select`` once more for a move
+        that asks "sure?". For a candidate of a ``choice`` problem, or ``yes`` or ``no``:
+        its option button. For a ``locate`` problem's cell or tile: the directions of a
+        shortest way there, then ``select``. An agent that thinks in answers plays with them
         (:class:`boardgames_gym.wrappers.MoveActions`).
 
-        :raises ValueError: no move is being entered, or ``move`` is not legal now.
+        :raises ValueError: nothing is asked now, or ``answer`` is none of :meth:`answers`.
         """
         episode = self._started()
         if episode.phase != "response":
-            raise ValueError(f"no move is entered in the {episode.phase} phase")
-        if move not in self._game.legal_moves(self._state):
-            raise ValueError(f"{move!r} is not a move in {self._game.encode(self._state)!r}")
+            raise ValueError(f"nothing is answered in the {episode.phase} phase")
+        if answer not in self.answers():
+            raise ValueError(f"{answer!r} is not a move in {self._game.encode(self._state)!r}"
+                             if self._format() in ("game", "play") else
+                             f"{answer!r} is no answer to this problem: {self.answers()[:8]}")
+        form = self._format()
+        if form == "choice":
+            return [OPTIONS[self.answers().index(answer)]]
+        if form == "judge":
+            says_yes = OPTIONS[self._yes_option - 1]
+            return [says_yes if answer == "yes" else OPTIONS[2 - self._yes_option]]
+        if form == "locate":
+            return [*self._way_to(answer), SELECT]
         trial = Selection(episode.cursor, list(episode.picked), episode.focus, episode.asking)
         layout = self._layout(episode.side)
         buttons: list[int] = []
@@ -367,7 +543,7 @@ class BoardEnv(gymnasium.Env):
 
         while trial.asking is not None or trial.picked:
             press(BACK)
-        for pick in self._game.pick_paths(self._state, move)[0]:
+        for pick in self._game.pick_paths(self._state, answer)[0]:
             for _ in range(len(self._tree.targets(tuple(trial.picked))) + 1):
                 reached = trial.focus or trial.under_cursor(
                     self._tree.targets(tuple(trial.picked)), self._board)
@@ -379,26 +555,49 @@ class BoardEnv(gymnasium.Env):
             press(SELECT)
         return buttons
 
+    def _way_to(self, target: str) -> list[int]:
+        """The direction buttons of a shortest way for the cursor from where it is to
+        ``target``."""
+        neighbours = self._layout(self._episode.side).neighbours
+        ways: dict[str, list[int]] = {self._episode.cursor: []}
+        edge = [self._episode.cursor]
+        while edge and target not in ways:
+            reached = []
+            for spot in edge:
+                for button, direction in DIRECTIONS.items():
+                    beyond = neighbours[spot][direction]
+                    if beyond is not None and beyond not in ways:
+                        ways[beyond] = [*ways[spot], button]
+                        reached.append(beyond)
+            edge = reached
+        return ways[target]
+
+    # ---- savestates --------------------------------------------------------------------
+
     def get_state(self) -> bytes:
         """The episode as it is now, to hand back to :meth:`set_state`: JSON, with the moves
         played from the start rather than the game's own state, so that what a game
         remembers of its past is rebuilt by playing them again."""
         episode = self._started()
         return json.dumps({"schema": _STATE_SCHEMA, "game": self._game.name,
-                           "rules": self._game.describe(), **dataclasses.asdict(episode)},
-                          separators=(",", ":")).encode()
+                           "rules": self._game.describe(),
+                           "pack": "" if self._pack is None else self._pack.sha256,
+                           **dataclasses.asdict(episode)}, separators=(",", ":")).encode()
 
     def set_state(self, state: bytes) -> None:
         """Go back to the episode that :meth:`get_state` was taken of, in this env or in
         another made with the same arguments.
 
-        :raises ValueError: ``state`` is not a state of this game with these rules.
+        :raises ValueError: ``state`` is not a state of this game with these rules and
+            these problems.
         """
         try:
             saved = json.loads(state)
-            if (saved.pop("schema"), saved.pop("game"), saved.pop("rules")) != (
-                    _STATE_SCHEMA, self._game.name, self._game.describe()):
-                raise ValueError("it is of another game, of other rules or of another version")
+            header = tuple(saved.pop(key) for key in ("schema", "game", "rules", "pack"))
+            if header != (_STATE_SCHEMA, self._game.name, self._game.describe(),
+                          "" if self._pack is None else self._pack.sha256):
+                raise ValueError("it is of another game, of other rules, of other problems "
+                                 "or of another version")
             episode = _Episode(**saved)
             position = self._game.decode(episode.start)
             for move in episode.moves:
@@ -406,64 +605,134 @@ class BoardEnv(gymnasium.Env):
         except (KeyError, TypeError, ValueError, UnicodeDecodeError) as error:
             raise ValueError(f"not a state of this env: {error}") from None
         self._episode, self._state = episode, position
+        if episode.place >= 0:
+            self._place = episode.place
         self._buttons = Buttons(self._repeat_delay, self._repeat_interval, episode.held,
                                 episode.since)
         self._selection = Selection(episode.cursor, episode.picked, episode.focus,
                                     episode.asking)
         self._tree = None
-        if episode.phase == "response":
+        if episode.phase == "response" and self._format() in ("game", "play"):
             self._tree = self._pick_tree()
 
     # ---- an episode's course -----------------------------------------------------------
 
     def _obey(self, pressed: list[int]) -> float:
-        """Do what the presses of a tick ask, in order, until one of them plays a move."""
-        episode = self._episode
+        """Do what the presses of a tick ask, in order, until one of them is an answer;
+        return the reward."""
+        episode, form = self._episode, self._format()
         for button in pressed:
-            happened, move = self._selection.obey(button, self._tree, self._board,
-                                                  self._layout(episode.side), self._game,
-                                                  self._state)
-            if happened:
-                episode.events.append(happened)
-            if move is not None:
-                episode.rt_ticks = episode.tick - episode.opened_at
-                return self._play(move, "participant")
+            if form in ("game", "play"):
+                happened, move = self._selection.obey(
+                    button, self._tree, self._board, self._layout(episode.side), self._game,
+                    self._state)
+                if happened:
+                    episode.events.append(happened)
+                if move is not None:
+                    episode.rt_ticks = episode.tick - episode.opened_at
+                    if form == "game":
+                        return self._play(move, "participant")
+                    return self._answer_with_a_move(move)
+            else:
+                answered = self._answer_with_a_button(button, form)
+                if answered is not None:
+                    return answered
         return 0.0
+
+    def _answer_with_a_move(self, move: str) -> float:
+        """Take the participant's move in a ``play`` problem: right, it is played and the
+        line goes on; wrong, the attempt is failed, or goes on (``on_wrong``)."""
+        episode, problem, game = self._episode, self._problem(), self._game
+        script = problem.setup + problem.line
+        expected, last = script[episode.step], episode.step == len(script) - 1
+        episode.chosen = move
+        wins = False
+        if problem.any_win and move != expected:
+            result = game.result(game.apply(self._state, move))
+            wins = result is not None and result.winner == episode.side
+        if move == expected:
+            return self._play(move, "participant")
+        if wins or (last and move in problem.accept):
+            self._apply(move, "participant")
+            return self._finish("passed", "solved")
+        episode.events.append("wrong_move")
+        if self._on_wrong == "retry":
+            return 0.0
+        return self._finish("failed", "wrong_move")
+
+    def _answer_with_a_button(self, button: int, form: str) -> float | None:
+        """Take a press in a ``choice``, ``judge`` or ``locate`` problem; return the reward
+        when the press ended the attempt, None when the attempt goes on."""
+        episode, problem = self._episode, self._problem()
+        if form == "locate" and button in DIRECTIONS:
+            beyond = self._layout(episode.side).neighbours[
+                self._selection.cursor][DIRECTIONS[button]]
+            if beyond is not None:
+                self._selection.cursor = beyond
+                episode.events.append("cursor")
+            return None
+        right: bool
+        if form == "locate" and button == SELECT:
+            episode.chosen = self._selection.cursor
+            right, reason = episode.chosen == problem.target, "wrong_target"
+        elif form == "choice" and button in OPTIONS and OPTIONS.index(button) < len(
+                problem.candidates):
+            chosen = problem.candidates[OPTIONS.index(button)]
+            episode.chosen, right, reason = chosen.move, chosen.correct, "wrong_choice"
+        elif form == "judge" and button in OPTIONS[:2]:
+            said_yes = OPTIONS.index(button) + 1 == self._yes_option
+            episode.chosen, right = "yes" if said_yes else "no", said_yes == problem.answer
+            reason = "wrong_answer"
+        else:
+            if button in OPTIONS or button == SELECT:
+                episode.events.append("ignored")
+            return None
+        episode.rt_ticks = episode.tick - episode.opened_at
+        if right:
+            return self._finish("passed", "solved")
+        episode.events.append(reason)
+        if form == "locate" and self._on_wrong == "retry":
+            return None
+        return self._finish("failed", reason)
 
     def _play(self, move: str, by: str) -> float:
         """Play ``move``, then go on to whatever comes after it; return the reward."""
         self._apply(move, by)
+        if self._episode.problem >= 0:
+            self._episode.step += 1
         return self._go_on()
 
     def _apply(self, move: str, by: str) -> None:
         episode = self._episode
-        before = self._game.pieces(self._state)
         cells = {cell.id for cell in self._board.cells}
         picked = [pick for pick in self._game.picks(self._state, move) if pick in cells]
-        self._state = self._game.apply(self._state, move)
-        after = self._game.pieces(self._state)
         # The cells picked to play it; for a move picked by a zone or a tile, the cells it
         # changed.
-        episode.last_cells = picked or [cell.id for cell in self._board.cells
-                                        if before.get(cell.id) != after.get(cell.id)]
+        episode.last_cells = picked or list(changed_cells(self._game, self._state, move))
+        self._state = self._game.apply(self._state, move)
         episode.moves.append(move)
         episode.movers.append(by)
         episode.move = f"{episode.move} {move}".strip()
         episode.move_by = f"{episode.move_by} {by}".strip()
 
     def _go_on(self) -> float:
+        """Go to the phase that comes next; return the reward."""
+        if self._episode.problem >= 0:
+            return self._go_on_with_the_problem()
+        return self._go_on_with_the_game()
+
+    def _go_on_with_the_game(self) -> float:
         """Go to the phase the game's state calls for: the end, a move that is drawn (played
         at once), a move that is forced or the bot's (played after the reply's delay), or
-        the participant's. Return the reward."""
+        the participant's."""
         episode, game = self._episode, self._game
         while True:
             result = game.result(self._state)
             if result is not None:
-                episode.outcome = ("draw" if result.winner is None
-                                   else "won" if result.winner == episode.side else "lost")
-                episode.reason = result.reason
-                self._enter("feedback" if self._feedback_ticks else "done")
-                return {"won": 1.0, "lost": -1.0, "draw": 0.0}[episode.outcome]
+                outcome = ("draw" if result.winner is None
+                           else "won" if result.winner == episode.side else "lost")
+                self._finish(outcome, result.reason)
+                return {"won": 1.0, "lost": -1.0, "draw": 0.0}[outcome]
             mover = game.to_move(self._state)
             if mover != CHANCE:
                 break
@@ -475,9 +744,7 @@ class BoardEnv(gymnasium.Env):
         if forced is not None:
             self._wait_for(forced, "forced")
         elif mover == episode.side:
-            self._tree = self._pick_tree()
-            episode.opened_at = episode.tick
-            self._enter("response")
+            self._open_the_window()
         else:
             move = self._bot.choose(game, self._state,
                                     mix(episode.root, _FOR_BOT, len(episode.moves)))
@@ -487,19 +754,54 @@ class BoardEnv(gymnasium.Env):
             self._wait_for(move, "bot")
         return 0.0
 
+    def _go_on_with_the_problem(self) -> float:
+        """Go to the phase the attempt calls for: the preview, a move of the script (played
+        after the reply's delay), the participant's answer, or the end once the line is
+        played."""
+        episode, problem = self._episode, self._problem()
+        if not episode.previewed:
+            episode.previewed = True
+            if self._preview_ticks:
+                self._enter("preview")
+                return 0.0
+        script = problem.setup + (problem.line if problem.format == "play" else ())
+        if episode.step < len(problem.setup):
+            self._wait_for(script[episode.step], "script")
+        elif problem.format != "play":
+            self._open_the_window()
+        elif episode.step >= len(script):
+            return self._finish("passed", "solved")
+        elif mover_of(self._game, self._state, episode.side) == "script":
+            self._wait_for(script[episode.step], "script")
+        else:
+            self._open_the_window()
+        return 0.0
+
+    def _open_the_window(self) -> None:
+        """Start taking the participant's answer."""
+        self._enter("response")
+        self._episode.opened_at = self._episode.tick
+        if self._format() in ("game", "play"):
+            self._tree = self._pick_tree()
+
     def _wait_for(self, move: str, by: str) -> None:
         episode = self._episode
         episode.reply, episode.reply_by = move, by
         episode.reply_at = episode.tick + self._reply_ticks
         self._enter("reply")
 
+    def _finish(self, outcome: str, reason: str) -> float:
+        """End the game or the attempt; return an attempt's reward."""
+        self._episode.outcome, self._episode.reason = outcome, reason
+        self._enter("feedback" if self._feedback_ticks else "done")
+        return 1.0 if outcome == "passed" else 0.0
+
     def _enter(self, phase: str) -> None:
         episode = self._episode
         episode.phase, episode.phase_tick = phase, 0
-        if phase != "response":
-            self._tree = None
-            self._selection.picked.clear()
-            self._selection.focus = self._selection.asking = None
+        self._tree = None
+        self._selection.picked.clear()
+        self._selection.focus = self._selection.asking = None
 
     def _keep_selection(self) -> None:
         """Copy the selection's cursor, focus and pending move into the episode, which is
@@ -512,6 +814,43 @@ class BoardEnv(gymnasium.Env):
         layout = self._layout(self._episode.side)
         return pick_tree(self._game, self._state, reading_order(self._board, layout))
 
+    # ---- problems ----------------------------------------------------------------------
+
+    def _problem(self) -> Problem | None:
+        """The problem attempted, or None in a game."""
+        episode = self._episode
+        return None if episode.problem < 0 else self._pack.problems[episode.problem]
+
+    def _format(self) -> str:
+        """The format of the problem attempted, or ``game``."""
+        problem = self._problem()
+        return "game" if problem is None else problem.format
+
+    def _place_and_index(self, seed: int | None,
+                         options: dict[str, Any] | None) -> tuple[int, int]:
+        """Where the episode is in the order of the pack's problems, and the problem played
+        there: the one its options name, else the one at its seed, else the one after the
+        last episode's."""
+        count = len(self._pack.problems)
+        place = self._place + 1 if seed is None else seed
+        chosen = (options or {}).get("problem")
+        if chosen is None:
+            return place, index_at(place, count, self._order)
+        index = self._pack.index(chosen)
+        # The place of that problem in the run of places the episode would have been in.
+        run = max(place, 0) // count
+        return next(place for place in range(run * count, (run + 1) * count)
+                    if index_at(place, count, self._order) == index), index
+
+    def _solver(self, problem: Problem) -> int:
+        """The participant's player in ``problem``: the one to move once its setup is
+        played; the first player when nobody is."""
+        state = self._game.decode(problem.position)
+        for move in problem.setup:
+            state = self._game.apply(state, move)
+        mover = self._game.to_move(state)
+        return 0 if mover is None or mover == CHANCE else mover
+
     # ---- what a frame and an observation show ------------------------------------------
 
     def _layout(self, side: int) -> Layout:
@@ -520,22 +859,73 @@ class BoardEnv(gymnasium.Env):
             self._layouts[flipped] = make_layout(self._game, self._board, self._size, flipped)
         return self._layouts[flipped]
 
-    def _options(self, pickable: tuple[str, ...]) -> tuple[Option, ...]:
-        """The option buttons that do something now: "yes" to a move that asks, else the
-        choices that can be picked."""
+    def _pickable(self) -> tuple[str, ...]:
+        """What can be picked now to enter a move; nothing when no move is being entered."""
+        if self._tree is None:
+            return ()
+        return self._tree.targets(tuple(self._episode.picked))
+
+    def _pointed_at(self) -> tuple[str, ...]:
+        """The targets marked on the board: what a problem points at (a ``locate`` problem's
+        target, a ``judge`` problem's marks), and what can be picked now when that is
+        shown."""
+        problem = self._problem()
+        pointed: tuple[str, ...] = ()
+        if problem is not None and self._episode.previewed:
+            pointed = (problem.target,) if problem.format == "locate" else problem.marks
+        return pointed + (self._pickable() if self._show_targets else ())
+
+    def _marks(self) -> tuple[tuple[str, tuple[str, ...], str], ...]:
+        """The moves pointed at: a ``choice`` problem's candidates, each with its button's
+        name; and in the feedback, when it shows the solution, the right move alone."""
+        episode, problem = self._episode, self._problem()
+        if problem is None or episode.phase in ("preview", "reply"):
+            return ()
+        showing_solution = (self._feedback == "solution"
+                            and episode.phase in ("feedback", "done"))
+        marks = []
+        if problem.format == "choice":
+            for label, candidate in zip(self._option_labels, problem.candidates):
+                if candidate.correct or not showing_solution:
+                    mark = self._game.mark_move(self._state, candidate.move)
+                    marks.append((mark.kind, mark.cells, label))
+        elif problem.format == "play" and showing_solution and episode.outcome == "failed":
+            right = (problem.setup + problem.line)[episode.step]
+            mark = self._game.mark_move(self._state, right)
+            marks.append((mark.kind, mark.cells, ""))
+        return tuple(marks)
+
+    def _options(self) -> tuple[Option, ...]:
+        """The option buttons that do something now: "yes" to a move that asks, yes and no
+        to a ``judge`` problem, else the choices that can be picked."""
         episode = self._episode
+        if episode.phase != "response":
+            return ()
         if episode.asking is not None:
             return (Option(self._option_labels[0], "yes"),)
+        if self._format() == "judge":
+            words = ("yes", "no") if self._yes_option == 1 else ("no", "yes")
+            return tuple(Option(label, word) for label, word in zip(self._option_labels, words))
         labels = {choice.id: choice.label for choice in self._board.choices}
-        choices = [target for target in pickable if target in labels]
+        choices = [target for target in self._pickable() if target in labels]
         return tuple(Option(self._option_labels[place], labels[choice], choice == episode.focus)
                      for place, choice in enumerate(choices[:4]))
 
     def _prompt(self) -> str:
+        problem = self._problem()
+        if problem is not None and problem.prompt:
+            return problem.prompt
+        if problem is not None and problem.format == "judge":
+            return problem.question
+        if problem is not None and problem.format == "locate":
+            return "go to the mark"
         mover = self._game.to_move(self._state)
         if mover is None or mover == CHANCE:
             return ""
-        return f"{self._game.player_names[mover]} to move"
+        to_move = f"{self._game.player_names[mover]} to move"
+        if problem is not None and problem.format == "choice":
+            return f"{to_move}: which move?"
+        return to_move
 
     def _banner(self) -> str:
         episode, names = self._episode, self._game.player_names
@@ -545,6 +935,14 @@ class BoardEnv(gymnasium.Env):
             return f"no choice: {self._game.move_label(self._state, episode.reply)}"
         if not episode.outcome:
             return ""
+        if episode.outcome in ("passed", "failed"):
+            if self._feedback == "none":
+                return ""
+            word = _FEEDBACK_WORDS.get(episode.reason, "wrong")
+            problem = self._problem()
+            if self._feedback == "solution" and problem.format == "judge":
+                return f"{word}: {'yes' if problem.answer else 'no'}"
+            return word
         if episode.outcome == "draw":
             return f"draw: {episode.reason}"
         winner = episode.side if episode.outcome == "won" else next(
@@ -555,16 +953,20 @@ class BoardEnv(gymnasium.Env):
         episode = self._episode
         cells = [cell.id for cell in self._board.cells]
         marks = np.zeros((4, len(cells)), np.uint8)
-        responding = episode.phase == "response"
-        pickable = self._tree.targets(tuple(episode.picked)) if responding else ()
-        for plane, marked in enumerate(([episode.cursor] if responding else [], episode.picked,
-                                        pickable, episode.last_cells)):
+        scene = self.contents()
+        pointed = [cell for _, marked, _ in scene.marks for cell in marked]
+        for plane, marked in enumerate(([scene.cursor] if scene.cursor else [], episode.picked,
+                                        [*scene.targets, *pointed, *self._pickable()],
+                                        episode.last_cells)):
             for target in marked:
                 if target in cells:
                     marks[plane, cells.index(target)] = 1
         mover = self._game.to_move(self._state)
         options = np.zeros(4, np.int8)
-        options[:len(self._options(pickable))] = 1
+        live = len(scene.options)
+        if episode.phase == "response" and self._format() == "choice":
+            live = len(self._problem().candidates)
+        options[:live] = 1
         return {
             "board": self._game.observe(self._state),
             "marks": marks.reshape(4, *grid_shape(self._board)),

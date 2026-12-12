@@ -18,7 +18,8 @@ import numpy as np
 from ..core.buttons import BUTTON_COUNT
 from ..core.rng import Draws, mix
 from ..env import BoardEnv
-from ..game import envs
+from ..game import envs, make_game
+from ..problems.files import packs_for
 
 #: Episodes a digest plays, and the ticks each lasts at most.
 EPISODES, TICKS = 3, 600
@@ -39,24 +40,30 @@ def make(env_id: str, **arguments) -> BoardEnv:
 
 
 def digest(env_id: str) -> str:
-    """The SHA-256 of what a few episodes of random presses give: every tick's sample,
-    observation and scene, and the order of every state's legal moves."""
+    """The SHA-256 of what a few episodes of random presses give, games first, then attempts
+    at the problems of each of the game's packs: every tick's sample, observation and scene,
+    and what can be answered, in order."""
     hashed = hashlib.sha256()
-    env = make(env_id, side="random", fixation_seconds=[0.0, 0.1], reply_seconds=0.05,
-               feedback_seconds=0.05)
-    for episode in range(EPISODES):
-        seed = mix(zlib.crc32(env_id.encode()), episode)
-        observation, _ = env.reset(seed=seed % 2 ** 31)
-        for action in presses(seed, TICKS):
-            hashed.update(json.dumps(env.sample(), sort_keys=True).encode())
-            hashed.update(repr(env.contents()).encode())
-            hashed.update(" ".join(env.legal_moves()).encode())
-            for name in sorted(observation):
-                hashed.update(np.asarray(observation[name]).tobytes())
-            observation, _, terminated, _, _ = env.step(action)
-            if terminated:
-                break
-        hashed.update(env.get_state())
+    timing = {"fixation_seconds": [0.0, 0.1], "reply_seconds": 0.05, "feedback_seconds": 0.05}
+    game, rules = envs()[env_id]
+    envs_to_play = [make(env_id, side="random", **timing)]
+    envs_to_play += [make(env_id, problems=name, order="shuffle", preview_seconds=0.05,
+                          response_seconds=2.0, **timing)
+                     for name in packs_for(make_game(game, **rules))]
+    for env in envs_to_play:
+        for episode in range(EPISODES):
+            seed = mix(zlib.crc32(env_id.encode()), episode)
+            observation, _ = env.reset(seed=seed % 2 ** 31)
+            for action in presses(seed, TICKS):
+                hashed.update(json.dumps(env.sample(), sort_keys=True).encode())
+                hashed.update(repr(env.contents()).encode())
+                hashed.update(" ".join(env.answers()).encode())
+                for name in sorted(observation):
+                    hashed.update(np.asarray(observation[name]).tobytes())
+                observation, _, terminated, _, _ = env.step(action)
+                if terminated:
+                    break
+            hashed.update(env.get_state())
     return hashed.hexdigest()
 
 

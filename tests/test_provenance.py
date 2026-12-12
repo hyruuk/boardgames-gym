@@ -13,8 +13,9 @@ REPOSITORY = Path(boardgames_gym.__file__).parent.parent
 OPEN_LICENCES = {"GPL-3.0-or-later", "GPL-2.0-or-later", "LGPL-3.0-or-later", "AGPL-3.0-or-later",
                  "MIT", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "CC0-1.0", "CC-BY-4.0",
                  "CC-BY-SA-4.0", "OFL-1.1", "Bitstream-Vera"}
-#: What a file's entry has to say.
-REQUIRED = {"path", "what", "source", "author", "licence", "fetched", "sha256"}
+#: What a file's entry has to say; and where it comes from: a link for a file fetched from
+#: elsewhere (with the day it was fetched), the command that writes it for a file made here.
+REQUIRED = {"path", "what", "author", "licence", "sha256"}
 
 
 def entries() -> dict[str, dict]:
@@ -36,7 +37,12 @@ def test_every_entry_is_whole_open_and_still_the_file_that_was_fetched():
         assert entry["licence"] in OPEN_LICENCES, (
             f"{path}: licence {entry['licence']!r} is not one of the open ones this "
             f"repository takes: {sorted(OPEN_LICENCES)}")
-        assert entry["source"].startswith("https://"), f"{path}: where it came from is no link"
+        if "generator" in entry:
+            assert entry["generator"].startswith("python -m boardgames_gym."), (
+                f"{path}: its generator is no command of this package")
+        else:
+            assert entry.get("source", "").startswith("https://") and "fetched" in entry, (
+                f"{path}: an entry gives a link and the day it was fetched, or a generator")
         file = REPOSITORY / path
         assert file.is_file(), f"{path} is named in PROVENANCE.toml and is not there"
         assert hashlib.sha256(file.read_bytes()).hexdigest() == entry["sha256"], (

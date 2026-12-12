@@ -16,15 +16,17 @@ from .core.buttons import BUTTON_COUNT
 
 
 class MoveActions(gymnasium.Wrapper):
-    """An action is a move, in the game's notation (``e2e4``, ``c``): one of
-    ``info["legal_moves"]``.
+    """An action is an answer: one of ``info["answers"]``. In a game, and in a problem that
+    asks for a move, that is a move in the game's notation (``e2e4``, ``c``), and
+    ``info["legal_moves"]`` lists them too. In the other problems it is the move of one of
+    the candidates, ``yes`` or ``no``, or the cell to bring the cursor to.
 
-    A step presses the buttons that play the move, each for one tick with one tick between
+    A step presses the buttons that give the answer, each for one tick with one tick between
     them (:meth:`boardgames_gym.env.BoardEnv.presses`), then steps with no button held until
-    the agent is to move again or the episode is over, and returns what the last of those
+    the agent is asked again or the episode is over, and returns what the last of those
     ticks gave, with the rewards of all of them added up. ``reset`` steps in the same way to
-    the agent's first move: through a fixation, and through the opponent's move when the
-    opponent starts.
+    the first time the agent is asked: through a fixation and a preview, and through the
+    opponent's move when the opponent starts.
     """
 
     def __init__(self, env: gymnasium.Env) -> None:
@@ -42,7 +44,7 @@ class MoveActions(gymnasium.Wrapper):
         return observation, self._with_moves(info)
 
     def step(self, action: str) -> tuple[Any, float, bool, bool, dict[str, Any]]:
-        """:raises ValueError: ``action`` is not a move that is legal now."""
+        """:raises ValueError: ``action`` is none of the answers that can be given now."""
         observation, reward, terminated, info = None, 0.0, False, {}
         for button in self.env.unwrapped.presses(action):
             for held in (True, False):
@@ -64,4 +66,5 @@ class MoveActions(gymnasium.Wrapper):
         return observation, reward, terminated, info
 
     def _with_moves(self, info: dict[str, Any]) -> dict[str, Any]:
-        return {**info, "legal_moves": self.env.unwrapped.legal_moves()}
+        env = self.env.unwrapped
+        return {**info, "answers": env.answers(), "legal_moves": env.legal_moves()}

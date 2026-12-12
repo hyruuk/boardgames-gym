@@ -8,11 +8,13 @@ It is made for experiments in which people play in a scanner, and it is the boar
 
 Early. What is here now:
 
-| Game | Env ids |
-|---|---|
-| k in a row | `TicTacToe-v0`, `FourInARow-v0` (4 by 9), `ConnectFour-v0`, `Gomoku-v0` |
+| Game | Env ids | Packs of problems |
+|---|---|---|
+| k in a row | `TicTacToe-v0`, `FourInARow-v0` (4 by 9), `ConnectFour-v0`, `Gomoku-v0` | `tictactoe`, `fourinarow`, `connectfour` |
 
-Chess, Go and checkers come next, with problems as controlled trials (a position, a goal, a time limit, one attempt an episode) and stronger bots.
+Each env plays whole games against a bot, or attempts at problems, one an episode: a position, something to answer (a move, one of a few candidate moves, yes or no), a time limit. [docs/problems.md](docs/problems.md) is the reference.
+
+Chess, Go and checkers come next, with large banks of problems, the tools to build controlled trials from them, and stronger bots.
 
 ## Use it from Python
 
@@ -27,6 +29,8 @@ while not terminated:
     observation, reward, terminated, truncated, info = env.step(env.action_space.sample())
 print(info["outcome"], info["reason"])
 ```
+
+Problems are played the same way: `gymnasium.make("ConnectFour-v0", problems="connectfour", response_seconds=10)`, and `reset(seed=s)` plays the pack's problem at place `s`.
 
 An action is twelve buttons, each held or not during the tick:
 

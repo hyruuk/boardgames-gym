@@ -20,6 +20,7 @@ Read `AGENTS.md` (the eight rules) and `docs/add-a-game.md` (the steps and the t
 - [ ] `uv run boardgames-check <name>` passes every check.
 - [ ] `uv run boardgames-check <name> --frames <folder>` was run, and you looked at the pictures.
 - [ ] `tests/test_<name>.py` tests the rules themselves: wins, draws, refusals, the notation.
+- [ ] If the game has packs: each problem's answer is proved, the packs are what `games/<name>/problems.py` writes from its seed, each pack file has a `PROVENANCE.toml` entry, and `uv run boardgames-check <name> -k problems` passes.
 - [ ] The README's table has the game's row.
 - [ ] `uv run ruff check .` and `uv run pytest` pass.
 - [ ] The commit message ends with `Checked:` and `Not checked:`.

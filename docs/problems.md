@@ -1,0 +1,148 @@
+# Problems
+
+A **problem** is a position and what counts as solving it. A **pack** is an ordered list of problems, one file. An **attempt** is one play of a problem, and one episode of the env.
+
+Problems are for experiments as much as for practice: each attempt has the same course, counted in ticks, and a pack fixes which positions are shown and in what order. The same file is played by a person, by an agent, and by a program that decides what comes next.
+
+## The four formats
+
+| Format | What the participant does | Passed when |
+|---|---|---|
+| `play` | Plays the moves of the problem's `line` that are theirs, with the cursor. The script answers with the others | The line is played to its end |
+| `choice` | Presses the option button of one of two to four candidate moves marked on the board | It is the correct candidate |
+| `judge` | Answers a question about the position, yes or no, with two option buttons | The answer is the problem's |
+| `locate` | Brings the cursor to a marked cell and selects | The cell is the target |
+
+`choice` and `judge` take one press, so the time to answer does not depend on where a move is on the board, and four buttons are enough. `locate` asks nothing of the game: it has the presses of a move and no move to think of, which makes it a control for `play`.
+
+## An attempt, tick by tick
+
+| Phase | What is on the screen | Length |
+|---|---|---|
+| `fixation` | A cross | `fixation_seconds`: a number, or a `[low, high]` range a length is drawn from by the episode's seed |
+| `preview` | The position, with nothing to answer yet | `preview_seconds` |
+| `reply` | A move of the script being played: the problem's `setup`, then the script's answers in a `play` line | `reply_seconds` each |
+| `response` | The position and what is asked. The only phase that takes input | Until the answer, or `response_seconds` (a problem's own `time_limit` comes first). Without a limit, as long as it takes |
+| `feedback` | `correct`, `wrong` or `too late`; with `feedback="solution"` the right answer too; with `"none"` nothing | `feedback_seconds` |
+| `done` | | The tick the episode terminates on |
+
+Every length is a whole number of ticks (`fps` ticks a second), and the env reads no clock. The reward is 1 on the tick the attempt is passed. A press outside the `response` phase does nothing and is counted (`early_presses`).
+
+`on_wrong="retry"` lets a `play` or a `locate` attempt go on after a wrong move or a wrong target. `yes_option=2` puts yes on the second option button, to balance hands across participants.
+
+## From Python
+
+```python
+import gymnasium
+import boardgames_gym
+from boardgames_gym.wrappers import MoveActions
+
+env = MoveActions(gymnasium.make("ConnectFour-v0", problems="connectfour", response_seconds=10))
+observation, info = env.reset(seed=0)             # seed 0: the pack's first problem
+terminated = False
+while not terminated:
+    answer = info["answers"][0]                   # or env.unwrapped.solution()
+    observation, reward, terminated, truncated, info = env.step(answer)
+print(info["problem"], info["outcome"], info["reason"])
+```
+
+`problems` is one of the game's own packs by name, a pack file by its path, or the problems themselves as a list of tables. Given as a list, the problems are part of the env's arguments, so whatever records those arguments records the exact trials.
+
+Without `MoveActions` an action is the twelve buttons, as in a game. `env.answers()` lists what can be answered now, `env.presses(answer)` the buttons that answer it, and `env.solution()` the right answer.
+
+## Which problem an episode plays
+
+- `reset(seed=s)` plays the problem at place `s` of the pack's order. A reset without a seed plays the one after the last.
+- `order="sequence"` plays the pack from its first problem to its last, again and again. `order="shuffle"` plays every problem once in each run of as many seeds as the pack has problems, each run in an order of its own.
+- `reset(options={"problem": id_or_place})` plays the problem it names, whatever the seed.
+
+A harness that seeds episode after episode with `seed`, `seed + 1`, and so on (NeuroimaGym does) plays a designed pack in its order when `seed` is 0, or a multiple of the pack's length.
+
+## What is logged
+
+`env.sample()` returns one flat record a tick. For problems it adds to a game's fields: `problem` (`PACK/ID`), `format`, `step` (how many moves of the setup and the line are played), and on the tick of an answer `chosen` (the move, `yes` or `no`, or the cell) and `rt_ticks` (ticks since the response window opened). `outcome` is `passed` or `failed`; `reason` is `solved`, `wrong_move`, `wrong_choice`, `wrong_answer`, `wrong_target` or `timeout`.
+
+`env.provenance()` holds the pack's name, the SHA-256 of its file, its length, its order, and every length in ticks.
+
+## Write a pack
+
+A pack is a TOML file. Positions and moves are in the game's own notation.
+
+```toml
+[pack]
+title = "Tic-tac-toe by hand"
+game = "kinarow"
+rules = { rows = 3, cols = 3, k = 3 }
+licence = "CC0-1.0"
+
+[[problem]]
+id = "fork"
+position = "X../.O./..X X"
+line = ["c3", "b3", "c2"]            # black forks, white stops one line, black wins
+
+[[problem]]
+id = "which"
+format = "choice"
+position = "XX./OO./... X"
+candidates = [{ move = "a1" }, { move = "c3", correct = true }, { move = "c1" }]
+
+[[problem]]
+id = "can-win"
+format = "judge"
+position = "XX./OO./... X"
+question = "Can black win with one move?"
+answer = true
+
+[[problem]]
+id = "reach"
+format = "locate"
+position = ".../.../... X"
+target = "c1"
+```
+
+| Key | Format | Meaning |
+|---|---|---|
+| `id`, `position` | all | The problem's name in its pack; the state the attempt starts from |
+| `setup` | all | Moves the script plays before anything is asked: the opponent's last move |
+| `line` | `play` | The moves that solve it, in order. The participant plays the ones that are theirs to choose, the script the others. The last is the participant's |
+| `accept`, `any_win` | `play` | Other moves that are right for the last move; whether any move that wins the game at once is right |
+| `candidates` | `choice` | Two to four moves, in the order of the option buttons; exactly one `correct` |
+| `question`, `answer`, `marks` | `judge` | What is asked; `true` or `false`; cells pointed at with the question |
+| `target` | `locate` | The cell or tile to bring the cursor to |
+| `prompt`, `time_limit` | all | Words shown with the position; seconds to answer in |
+| `base_id`, `difficulty`, `covariates`, `labels`, `provenance` | all | The problem it was made from; how hard it is; what a design may match it on; what it is about; where it comes from |
+
+A pack whose `[pack]` table names a `game` and `rules` is refused by an env of another game or of other rules. Every problem is checked against the game when the env is made: a position that is no state of the game, or a move that is not legal where it is played, is an error then, not in the middle of a session.
+
+Tools write packs as JSON lines (`.jsonl`, or `.jsonl.gz`): a first line `{"pack": {...}}`, then a problem a line. `boardgames_gym.problems.files.save` writes one, the same bytes each time.
+
+## A game's own packs
+
+A game's packs are the files of the `packs` folder beside its code. Each is named by its file's name without the ending.
+
+| Pack | For | Problems |
+|---|---|---|
+| `tictactoe` | `TicTacToe-v0` | 108: one move wins, one move stops the other side (as `play` and as `choice`), "can the player to move win with one move?" in matched pairs, `locate` |
+| `fourinarow` | `FourInARow-v0` | The same, on the 4 by 9 board |
+| `connectfour` | `ConnectFour-v0` | The same, with gravity |
+
+Each answer is proved by the rules, and the files are what `python -m boardgames_gym.games.kinarow.problems` writes from its seed. They are this repository's own work, given to the public domain (CC0-1.0).
+
+`uv run boardgames-check <game> -k problems` plays every problem of a game's packs three ways: its solution has to pass it, doing nothing has to fail it, and a wrong answer has to fail it.
+
+## Programs
+
+A program says which problems to play, in what order, and what follows each attempt; a run is where a player or an agent is in one.
+
+```python
+from boardgames_gym.problems.program import Program, Run
+
+run = Run(Program(passes=2, attempts=5, on_fail="retry", rounds=2, shuffle=True, seed=7),
+          env.unwrapped.pack)
+while not run.finished:
+    observation, info = env.reset(seed=run.seed, options={"problem": run.current})
+    ...                                        # play the attempt
+    run.record(info["outcome"], info["reason"])
+state = run.state()                            # plain data: json.dumps(state)
+run = Run.resume(state, env.unwrapped.pack)    # later, in another process
+```

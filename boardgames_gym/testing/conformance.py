@@ -22,7 +22,9 @@ from ..bots.registry import make as make_bot
 from ..core.buttons import BUTTON_COUNT
 from ..core.picks import pick_tree, reading_order
 from ..core.rng import Draws, mix
+from ..env import BoardEnv
 from ..game import CHANCE, Game, as_piece, envs, make_game
+from ..problems.files import check_all, packs_for
 from ..render.draw import check_painter
 from ..render.layout import FRAME_SIZE, make_layout
 from ..wrappers import MoveActions
@@ -312,9 +314,16 @@ def check_buttons_play_every_move(env_id: str) -> None:
 
 def check_savestate(env_id: str) -> None:
     """A savestate taken on any tick, put in another env, goes on exactly as the first env
-    did."""
-    arguments = {"side": "random", "fixation_seconds": 0.1, "reply_seconds": 0.1,
-                 "feedback_seconds": 0.1, "render_mode": "rgb_array"}
+    did: in a game, and in an attempt at a problem of each of the game's packs."""
+    timing = {"fixation_seconds": 0.1, "reply_seconds": 0.1, "feedback_seconds": 0.1,
+              "render_mode": "rgb_array"}
+    _check_savestate(env_id, {"side": "random", **timing})
+    for name in packs_for(_game(env_id)):
+        _check_savestate(env_id, {"problems": name, "order": "shuffle", "preview_seconds": 0.1,
+                                  "response_seconds": 3.0, **timing})
+
+
+def _check_savestate(env_id: str, arguments: dict) -> None:
     env = make_env(env_id, **arguments)
     seed = _seed(env_id, 17)
     actions = presses(seed, 400)
@@ -374,6 +383,64 @@ def check_scene(env_id: str) -> None:
     assert env.render() is frame, "the same scene is drawn twice"
 
 
+def check_problems(env_id: str) -> None:
+    """Every problem of the game's packs is passed by its solution, failed by doing nothing,
+    and failed by a wrong answer."""
+    game = _game(env_id)
+    for name, pack in packs_for(game).items():
+        try:
+            check_all(game, pack)
+        except ValueError as error:
+            raise AssertionError(str(error)) from None
+        timing = {"fixation_seconds": 0.0, "reply_seconds": 0.0, "feedback_seconds": 0.0}
+        env = make_env(env_id, problems=name, response_seconds=600.0, **timing)
+        hurried = make_env(env_id, problems=name, response_seconds=0.25, **timing)
+        count = len(pack.problems)
+        for index in sorted({count * place // 150 for place in range(150)}):
+            problem = pack.problems[index]
+            where = f"pack {name!r}, problem {problem.id!r}"
+            sample = _attempt(env, index, lambda env, _: env.solution())
+            assert (sample["outcome"], sample["reason"]) == ("passed", "solved"), (
+                f"{where}: its solution gives {sample['outcome']} ({sample['reason']})")
+            sample = _attempt(hurried, index, None)
+            assert (sample["outcome"], sample["reason"]) == ("failed", "timeout"), (
+                f"{where}: doing nothing gives {sample['outcome']} ({sample['reason']})")
+            outcomes = []
+            for wrong in range(4 if problem.format == "play" else 3):
+                def other(env: BoardEnv, asked: int, wrong: int = wrong) -> str:
+                    wrongs = [answer for answer in env.answers() if answer != env.solution()]
+                    return wrongs[wrong % len(wrongs)] if wrongs else env.solution()
+                outcomes.append(_attempt(env, index, other)["outcome"])
+            every = problem.format != "play"
+            assert (all if every else any)(outcome == "failed" for outcome in outcomes), (
+                f"{where}: wrong answers give {outcomes}"
+                + ("" if every else ": every move tried passes it"))
+
+
+def _attempt(env: BoardEnv, index: int,
+             answer: Callable[[BoardEnv, int], str] | None) -> dict:
+    """Play one attempt at the problem at ``index``, giving ``answer(env, times asked)`` each
+    time the env asks (nothing at all when ``answer`` is None), and return the last sample."""
+    idle = np.zeros(BUTTON_COUNT, np.int8)
+    env.reset(seed=index, options={"problem": index})
+    terminated = env.step(idle)[2]
+    asked = 0
+    for _ in range(100_000):
+        if terminated:
+            return env.sample()
+        if env.sample()["phase"] != "response" or answer is None:
+            terminated = env.step(idle)[2]
+            continue
+        for button in env.presses(answer(env, asked)):
+            for held in (1, 0):
+                if not terminated and env.sample()["phase"] == "response":
+                    action = idle.copy()
+                    action[button] = held
+                    terminated = env.step(action)[2]
+        asked += 1
+    raise AssertionError(f"problem {index}: the attempt does not end")
+
+
 def check_other_process(env_id: str) -> None:
     """Another process, with another hash seed, plays the same episodes to the last bit."""
     here = digest(env_id)
@@ -394,4 +461,4 @@ def check_other_process(env_id: str) -> None:
 CHECKS: tuple[Callable[[str], None], ...] = (
     check_rules, check_board, check_cursor, check_playouts, check_decode, check_bots,
     check_gymnasium, check_mashing, check_buttons_play_every_move, check_savestate,
-    check_scene, check_other_process)
+    check_scene, check_problems, check_other_process)
