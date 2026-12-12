@@ -366,7 +366,7 @@ def check_savestate(env_id: str) -> None:
     _check_savestate(env_id, {"side": "random", **timing})
     for name in packs_for(_game(env_id)):
         _check_savestate(env_id, {"problems": name, "order": "shuffle", "preview_seconds": 0.1,
-                                  "response_seconds": 3.0, **timing})
+                                  "response_seconds": 3.0, "attempt_seconds": 3.5, **timing})
 
 
 def _check_savestate(env_id: str, arguments: dict) -> None:

@@ -22,6 +22,9 @@ An episode goes through phases, each lasting a whole number of ticks:
     rules force, a move of a problem's script (``reply_seconds``).
 ``feedback``
     The result stays on the screen (``feedback_seconds``).
+``rest``
+    The cross again, for what is left of an attempt's time when it has one
+    (``attempt_seconds``): an attempt then lasts as long whenever its answer comes.
 ``done``
     The tick the episode is terminated on.
 """
@@ -54,7 +57,7 @@ from .render.layout import FRAME_SIZE, Layout, make_layout
 from .render.scene import Option, Scene
 
 #: The phases of an episode, in the order of their numbers in an observation.
-PHASES = ("fixation", "preview", "response", "reply", "feedback", "done")
+PHASES = ("fixation", "preview", "response", "reply", "feedback", "rest", "done")
 #: What an episode ends as, for the participant: a game, then an attempt at a problem.
 OUTCOMES = ("won", "lost", "draw", "passed", "failed")
 #: What the feedback phase shows of an attempt: whether it was right, the right answer too,
@@ -178,6 +181,10 @@ class BoardEnv(gymnasium.Env):
     :param reply_seconds: how long a move that is not the participant's waits before it is
         played; at least one tick.
     :param feedback_seconds: how long the result stays on the screen before the episode ends.
+    :param attempt_seconds: how long an attempt at a problem lasts from the end of its
+        fixation, whenever it is answered: the cross is shown for what is left once the
+        feedback is over. An attempt that takes longer ends when it is over. None for an
+        attempt that ends with its feedback.
     :param feedback: what an attempt's feedback shows: one of :data:`FEEDBACKS`.
     :param on_wrong: what follows a wrong move or a wrong target: one of :data:`ON_WRONG`.
     :param yes_option: the option button that says yes to a ``judge`` problem, 1 or 2; the
@@ -200,6 +207,7 @@ class BoardEnv(gymnasium.Env):
                  order: str = "sequence", fixation_seconds: float | Sequence[float] = 0.0,
                  preview_seconds: float = 0.0, response_seconds: float | None = None,
                  reply_seconds: float = 0.8, feedback_seconds: float = 1.0,
+                 attempt_seconds: float | None = None,
                  feedback: str = "outcome", on_wrong: str = "fail", yes_option: int = 1,
                  repeat_delay_seconds: float = 0.4, repeat_interval_seconds: float = 0.12,
                  show_targets: bool = False, show_last_move: bool = True,
@@ -245,6 +253,12 @@ class BoardEnv(gymnasium.Env):
             self._response_ticks = max(self._ticks("response_seconds", response_seconds), 1)
         self._reply_ticks = max(self._ticks("reply_seconds", reply_seconds), 1)
         self._feedback_ticks = self._ticks("feedback_seconds", feedback_seconds)
+        self._attempt_ticks = 0
+        if attempt_seconds is not None:
+            if self._pack is None:
+                raise ValueError("attempt_seconds is for problems: a game lasts as long as "
+                                 "it is played")
+            self._attempt_ticks = max(self._ticks("attempt_seconds", attempt_seconds), 1)
         self._repeat_delay = self._ticks("repeat_delay_seconds", repeat_delay_seconds)
         self._repeat_interval = self._ticks("repeat_interval_seconds", repeat_interval_seconds)
         self._show_targets, self._show_last_move = bool(show_targets), bool(show_last_move)
@@ -349,8 +363,11 @@ class BoardEnv(gymnasium.Env):
             if episode.tick >= episode.reply_at:
                 move, by, episode.reply = episode.reply, episode.reply_by, None
                 reward = self._play(self._bots_move() if move is None else move, by)
+        elif episode.phase == "rest":
+            if episode.tick >= episode.fixation_ticks + self._attempt_ticks:
+                self._enter("done")
         elif episode.phase_tick >= self._feedback_ticks:
-            self._enter("done")
+            self._enter(self._rest_or_done())
         self._keep_selection()
         return self._observation(), reward, episode.phase == "done", False, self._info()
 
@@ -402,7 +419,7 @@ class BoardEnv(gymnasium.Env):
         scene = {"size": layout.size, "style": self._board.style, "unit": layout.unit,
                  "board": layout.board, "centre": layout.centre, "strip": layout.strip,
                  "tile": layout.tile, "spots": layout.spots, "edges": self._board.edges}
-        if episode.phase == "fixation":
+        if episode.phase in ("fixation", "rest"):
             return Scene(**scene, overlay="fixation")
         standing = None
         if episode.picked:
@@ -473,7 +490,8 @@ class BoardEnv(gymnasium.Env):
                 "order": self._order, "header": dict(pack.header)},
             "ticks": {"fixation": list(self._fixation_range), "preview": self._preview_ticks,
                       "response": self._response_ticks, "reply": self._reply_ticks,
-                      "feedback": self._feedback_ticks, "repeat_delay": self._repeat_delay,
+                      "feedback": self._feedback_ticks, "attempt": self._attempt_ticks,
+                      "repeat_delay": self._repeat_delay,
                       "repeat_interval": self._repeat_interval},
             "feedback": self._feedback, "on_wrong": self._on_wrong,
             "yes_option": self._yes_option,
@@ -830,8 +848,15 @@ class BoardEnv(gymnasium.Env):
     def _finish(self, outcome: str, reason: str) -> float:
         """End the game or the attempt; return an attempt's reward."""
         self._episode.outcome, self._episode.reason = outcome, reason
-        self._enter("feedback" if self._feedback_ticks else "done")
+        self._enter("feedback" if self._feedback_ticks else self._rest_or_done())
         return 1.0 if outcome == "passed" else 0.0
+
+    def _rest_or_done(self) -> str:
+        """The phase that follows an attempt's feedback: the rest of its time, when it has
+        a time and some of it is left."""
+        episode = self._episode
+        left = episode.fixation_ticks + self._attempt_ticks - episode.tick
+        return "rest" if self._attempt_ticks and left > 0 else "done"
 
     def _enter(self, phase: str) -> None:
         episode = self._episode

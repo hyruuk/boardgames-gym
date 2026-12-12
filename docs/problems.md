@@ -24,9 +24,12 @@ Problems are for experiments as much as for practice: each attempt has the same 
 | `reply` | A move of the script being played: the problem's `setup`, then the script's answers in a `play` line | `reply_seconds` each |
 | `response` | The position and what is asked. The only phase that takes input | Until the answer, or `response_seconds` (a problem's own `time_limit` comes first). Without a limit, as long as it takes |
 | `feedback` | `correct`, `wrong` or `too late`; with `feedback="solution"` the right answer too; with `"none"` nothing | `feedback_seconds` |
+| `rest` | The cross again | With `attempt_seconds`: what is left of that time, counted from the end of the fixation |
 | `done` | | The tick the episode terminates on |
 
 Every length is a whole number of ticks (`fps` ticks a second), and the env reads no clock. The reward is 1 on the tick the attempt is passed. A press outside the `response` phase does nothing and is counted (`early_presses`).
+
+With `attempt_seconds`, an attempt lasts that long after its fixation whenever the answer comes, so the trials of a run each take the same time: a fast answer is followed by a longer rest. An attempt that takes longer than `attempt_seconds` ends when it is over, so give a `response_seconds` that fits in it.
 
 `on_wrong="retry"` lets a `play` or a `locate` attempt go on after a wrong move or a wrong target. `yes_option=2` puts yes on the second option button, to balance hands across participants.
 

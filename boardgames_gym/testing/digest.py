@@ -48,7 +48,7 @@ def digest(env_id: str) -> str:
     game, rules = envs()[env_id]
     envs_to_play = [make(env_id, side="random", **timing)]
     envs_to_play += [make(env_id, problems=name, order="shuffle", preview_seconds=0.05,
-                          response_seconds=2.0, **timing)
+                          response_seconds=2.0, attempt_seconds=2.3, **timing)
                      for name in packs_for(make_game(game, **rules))]
     for env in envs_to_play:
         for episode in range(EPISODES):

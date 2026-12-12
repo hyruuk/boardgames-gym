@@ -403,6 +403,60 @@ def test_with_no_feedback_time_the_episode_ends_on_the_tick_of_the_answer():
     assert (reward, terminated, info["phase"], info["outcome"]) == (1.0, True, "done", "passed")
 
 
+def ticks_of(env, option: int | None, at: int = 0) -> list[str]:
+    """The phase of every tick of an attempt in which option button ``option`` is pressed
+    on tick ``at`` of the response window, or nothing is."""
+    env.reset(seed=0)
+    phases, answered = [], 0
+    for _ in range(1000):
+        action = IDLE.copy()
+        if env.sample()["phase"] == "response":
+            if option is not None and answered == at:
+                action[7 + option] = 1
+            answered += 1
+        _, _, terminated, _, info = env.step(action)
+        phases.append(info["phase"])
+        if terminated:
+            return phases
+    raise AssertionError("the attempt does not end")
+
+
+def test_with_attempt_seconds_an_attempt_lasts_as_long_whenever_it_is_answered():
+    def env(**arguments):
+        return make("TicTacToe-v0", problems=[CHOICE], fps=10, fixation_seconds=0.3,
+                    response_seconds=1.0, feedback_seconds=0.2, **arguments)
+
+    timed = env(attempt_seconds=1.5)
+    at_once, late = ticks_of(timed, 2, at=1), ticks_of(timed, 2, at=8)
+    wrong, nothing = ticks_of(timed, 1, at=3), ticks_of(timed, None)
+    for phases in (at_once, late, wrong, nothing):
+        assert len(phases) == 3 + 15 and phases[-1] == "done"       # the cross, then 1.5 s
+        assert phases[-2] == "rest"
+    assert at_once.count("rest") > late.count("rest") > nothing.count("rest") == 3
+    assert nothing.count("response") == 10 and nothing.count("feedback") == 2
+    free = env()                                    # without it, the answer ends the attempt
+    assert len(ticks_of(free, 2, at=1)) < len(ticks_of(free, 2, at=8)) < len(ticks_of(free, None))
+    assert "rest" not in ticks_of(free, None)
+    short = env(attempt_seconds=0.5)                # too short for the window: no rest
+    assert ticks_of(short, None) == ticks_of(free, None)
+    assert len(ticks_of(short, 2, at=0)) == 3 + 5
+
+
+def test_the_rest_of_an_attempts_time_shows_the_cross_and_takes_no_answer():
+    env = attempt(CHOICE, attempt_seconds=2.0, feedback_seconds=0.0)
+    press(env, "option2")
+    assert (env.sample()["phase"], env.sample()["outcome"]) == ("rest", "passed")
+    assert env.contents().overlay == "fixation" and env.answers() == []
+    before = env.sample()["outcome"]
+    press(env, "option1")                           # a press now changes nothing
+    assert env.sample()["outcome"] == before and env.sample()["early_presses"] >= 0
+    assert env.provenance()["ticks"]["attempt"] == 120
+    with pytest.raises(ValueError, match="attempt_seconds is for problems"):
+        make("TicTacToe-v0", attempt_seconds=2.0)
+    with pytest.raises(ValueError, match="attempt_seconds -1"):
+        make("TicTacToe-v0", problems=[CHOICE], attempt_seconds=-1)
+
+
 # ---- what is logged, and agents ----------------------------------------------------------
 
 

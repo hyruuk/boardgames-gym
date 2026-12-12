@@ -566,7 +566,8 @@ def setup_from(options: argparse.Namespace) -> Setup | None:
         return None
     arguments: dict[str, Any] = dict(options.rule or [])
     for name in ("opponent", "side", "problems", "order", "feedback", "on_wrong",
-                 "response_seconds", "preview_seconds", "feedback_seconds", "reply_seconds"):
+                 "response_seconds", "preview_seconds", "feedback_seconds", "reply_seconds",
+                 "attempt_seconds"):
         if getattr(options, name) is not None:
             arguments[name] = getattr(options, name)
     if isinstance(arguments.get("side"), str) and arguments["side"].isdecimal():
@@ -601,6 +602,9 @@ def parser() -> argparse.ArgumentParser:
                       help="one length, or the two ends of a range")
     made.add_argument("--preview-seconds", type=float, metavar="S")
     made.add_argument("--feedback-seconds", type=float, metavar="S")
+    made.add_argument("--attempt-seconds", type=float, metavar="S",
+                      help="an attempt at a problem lasts this long after its fixation, "
+                           "whenever it is answered")
     made.add_argument("--reply-seconds", type=float, metavar="S")
     made.add_argument("--show-targets", action="store_true",
                       help="mark what can be picked on the board")
