@@ -198,14 +198,20 @@ class Painter:
                 _corners(surface, tuple(inside), PICKED, thick)
         for kind, cells, label in scene.marks:
             ends = _named(scene, cells)
+            if not ends:
+                continue
+            where, radius = (ends[-1].x, ends[-1].y), 0.3
             if kind == "arrow" and len(ends) == 2:
                 _arrow(surface, ends[0], ends[1], unit)
-            where = ends[-1] if ends else None
-            if where is not None:
-                pygame.draw.circle(surface, CANDIDATE, (where.x, where.y), round(unit * 0.3))
-                pygame.draw.circle(surface, (24, 24, 24), (where.x, where.y), round(unit * 0.3),
-                                   max(unit // 32, 2))
-                self._write(surface, label, (where.x, where.y), round(unit * 0.4), (24, 24, 24),
+                # In a corner of the cell the arrow points at, so that what stands there and
+                # the arrow itself stay in sight.
+                where = (ends[1].x + round(unit * 0.3), ends[1].y - round(unit * 0.3))
+                radius = 0.2
+            pygame.draw.circle(surface, CANDIDATE, where, round(unit * radius))
+            pygame.draw.circle(surface, (24, 24, 24), where, round(unit * radius),
+                               max(unit // 32, 2))
+            if label:
+                self._write(surface, label, where, round(unit * radius * 1.35), (24, 24, 24),
                             bold=True)
         if scene.cursor is not None:
             spot = _named(scene, (scene.cursor,))[0]

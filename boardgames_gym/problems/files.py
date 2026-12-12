@@ -32,6 +32,11 @@ ENDINGS = (".toml", ".jsonl", ".jsonl.gz")
 CHECKED_WHOLE = 2000
 
 
+#: The packs read so far, by file, with the file's size and the time it was last written: a
+#: file is read once for as long as it stays the same, however many envs play it.
+_READ: dict[str, tuple[tuple[int, int], Pack]] = {}
+
+
 def load(path: str | Path) -> Pack:
     """The pack that the file at ``path`` holds.
 
@@ -43,28 +48,38 @@ def load(path: str | Path) -> Pack:
     if ending is None:
         raise ValueError(f"pack file {str(path)!r}: its name ends with one of {list(ENDINGS)}")
     try:
-        content = path.read_bytes()
-        if ending == ".jsonl.gz":
-            # What is hashed is what the file holds, not how it was compressed.
-            content = gzip.decompress(content)
-        if ending == ".toml":
-            document = tomllib.loads(content.decode())
-            header, entries = document.get("pack", {}), document.get("problem", [])
-            extra = sorted(set(document) - {"pack", "problem"})
-            if extra:
-                raise ValueError(f"unknown tables {extra}; a pack has [pack] and [[problem]]")
-        else:
-            lines = [json.loads(line) for line in content.decode().splitlines() if line.strip()]
-            if not lines or set(lines[0]) != {"pack"}:
-                raise ValueError('its first line is {"pack": {...}}')
-            header, entries = lines[0]["pack"], lines[1:]
-        problems = tuple(problem_from(entry) for entry in entries)
-        return Pack(path.name.removesuffix(ending), problems, header,
-                    hashlib.sha256(content).hexdigest())
+        written = path.stat()
+        stamp, key = (written.st_size, written.st_mtime_ns), str(path.resolve())
+        if key in _READ and _READ[key][0] == stamp:
+            return _READ[key][1]
+        _READ[key] = (stamp, _read(path, ending))
+        return _READ[key][1]
     except OSError as error:
         raise ValueError(f"pack file {str(path)!r}: {error.strerror}") from None
     except (ValueError, UnicodeDecodeError, AttributeError, TypeError) as error:
         raise ValueError(f"pack file {str(path)!r}: {error}") from None
+
+
+def _read(path: Path, ending: str) -> Pack:
+    """Read and check the pack file at ``path``, whose name ends with ``ending``."""
+    content = path.read_bytes()
+    if ending == ".jsonl.gz":
+        # What is hashed is what the file holds, not how it was compressed.
+        content = gzip.decompress(content)
+    if ending == ".toml":
+        document = tomllib.loads(content.decode())
+        header, entries = document.get("pack", {}), document.get("problem", [])
+        extra = sorted(set(document) - {"pack", "problem"})
+        if extra:
+            raise ValueError(f"unknown tables {extra}; a pack has [pack] and [[problem]]")
+    else:
+        lines = [json.loads(line) for line in content.decode().splitlines() if line.strip()]
+        if not lines or set(lines[0]) != {"pack"}:
+            raise ValueError('its first line is {"pack": {...}}')
+        header, entries = lines[0]["pack"], lines[1:]
+    problems = tuple(problem_from(entry) for entry in entries)
+    return Pack(path.name.removesuffix(ending), problems, header,
+                hashlib.sha256(content).hexdigest())
 
 
 def save(path: str | Path, problems: Sequence[Problem], header: Mapping[str, Any]) -> Pack:
@@ -92,9 +107,10 @@ def shipped(game: Game) -> dict[str, Path]:
     folder = Path(inspect.getfile(type(game))).parent / "packs"
     if not folder.is_dir():
         return {}
-    return {path.name.removesuffix(ending): path
-            for path in sorted(folder.iterdir()) for ending in ENDINGS
-            if path.name.endswith(ending)}
+    found = {path.name.removesuffix(ending): path
+             for path in sorted(folder.iterdir()) for ending in ENDINGS
+             if path.name.endswith(ending)}
+    return dict(sorted(found.items()))
 
 
 def find(game: Game, problems: str | Path | Sequence[Mapping[str, Any]]) -> Pack:

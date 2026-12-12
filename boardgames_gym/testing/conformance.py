@@ -24,7 +24,7 @@ from ..core.picks import pick_tree, reading_order
 from ..core.rng import Draws, mix
 from ..env import BoardEnv
 from ..game import CHANCE, Game, as_piece, envs, make_game
-from ..problems.files import check_all, packs_for
+from ..problems.files import check_all, find, packs_for
 from ..render.draw import check_painter
 from ..render.layout import FRAME_SIZE, make_layout
 from ..wrappers import MoveActions
@@ -33,6 +33,8 @@ from .digest import make as make_env
 
 #: Playouts a check plays, and the moves it looks at in all of them together.
 PLAYOUTS, PLIES = 12, 600
+#: The problems of a pack that the suite plays, spread over it; ``prove`` can play them all.
+SAMPLE = 60
 
 
 def env_ids(*names: str) -> list[str]:
@@ -347,8 +349,8 @@ def _check_savestate(env_id: str, arguments: dict) -> None:
         record.append((env.sample(), env.contents(), reward, terminated))
         if terminated:
             break
+    other = make_env(env_id, **arguments)
     for tick, state in saved.items():
-        other = make_env(env_id, **arguments)
         other.reset(seed=1)
         other.set_state(state)
         assert other.get_state() == state, f"the state of tick {tick} is another once put back"
@@ -396,36 +398,51 @@ def check_scene(env_id: str) -> None:
 
 def check_problems(env_id: str) -> None:
     """Every problem of the game's packs is passed by its solution, failed by doing nothing,
-    and failed by a wrong answer."""
+    and failed by a wrong answer (of a large pack, :data:`SAMPLE` problems spread over it)."""
+    for name in packs_for(_game(env_id)):
+        prove(env_id, name)
+
+
+def prove(env_id: str, pack_name: str, every: bool = False) -> int:
+    """Play the problems of a pack three ways each: its solution has to pass it, doing
+    nothing has to fail it, and a wrong answer has to fail it. Return how many were played.
+
+    :param pack_name: one of the game's own packs by name, or a pack file by its path.
+    :param every: whether every problem is played, or :data:`SAMPLE` spread over the pack.
+    :raises AssertionError: a problem does not fit its game, or is not proved.
+    """
     game = _game(env_id)
-    for name, pack in packs_for(game).items():
-        try:
-            check_all(game, pack)
-        except ValueError as error:
-            raise AssertionError(str(error)) from None
-        timing = {"fixation_seconds": 0.0, "reply_seconds": 0.0, "feedback_seconds": 0.0}
-        env = make_env(env_id, problems=name, response_seconds=600.0, **timing)
-        hurried = make_env(env_id, problems=name, response_seconds=0.25, **timing)
-        count = len(pack.problems)
-        for index in sorted({count * place // 150 for place in range(150)}):
-            problem = pack.problems[index]
-            where = f"pack {name!r}, problem {problem.id!r}"
-            sample = _attempt(env, index, lambda env, _: env.solution())
-            assert (sample["outcome"], sample["reason"]) == ("passed", "solved"), (
-                f"{where}: its solution gives {sample['outcome']} ({sample['reason']})")
-            sample = _attempt(hurried, index, None)
-            assert (sample["outcome"], sample["reason"]) == ("failed", "timeout"), (
-                f"{where}: doing nothing gives {sample['outcome']} ({sample['reason']})")
-            outcomes = []
-            for wrong in range(4 if problem.format == "play" else 3):
-                def other(env: BoardEnv, asked: int, wrong: int = wrong) -> str:
-                    wrongs = [answer for answer in env.answers() if answer != env.solution()]
-                    return wrongs[wrong % len(wrongs)] if wrongs else env.solution()
-                outcomes.append(_attempt(env, index, other)["outcome"])
-            every = problem.format != "play"
-            assert (all if every else any)(outcome == "failed" for outcome in outcomes), (
-                f"{where}: wrong answers give {outcomes}"
-                + ("" if every else ": every move tried passes it"))
+    try:
+        pack = find(game, pack_name)
+        check_all(game, pack)
+    except ValueError as error:
+        raise AssertionError(str(error)) from None
+    timing = {"fixation_seconds": 0.0, "reply_seconds": 0.0, "feedback_seconds": 0.0}
+    env = make_env(env_id, problems=pack_name, response_seconds=600.0, **timing)
+    hurried = make_env(env_id, problems=pack_name, response_seconds=0.25, **timing)
+    count = len(pack.problems)
+    places = range(count) if every else sorted({count * place // SAMPLE
+                                                for place in range(SAMPLE)})
+    for index in places:
+        problem = pack.problems[index]
+        where = f"pack {pack.name!r}, problem {problem.id!r}"
+        sample = _attempt(env, index, lambda env, _: env.solution())
+        assert (sample["outcome"], sample["reason"]) == ("passed", "solved"), (
+            f"{where}: its solution gives {sample['outcome']} ({sample['reason']})")
+        sample = _attempt(hurried, index, None)
+        assert (sample["outcome"], sample["reason"]) == ("failed", "timeout"), (
+            f"{where}: doing nothing gives {sample['outcome']} ({sample['reason']})")
+        outcomes = []
+        for wrong in range(4 if problem.format == "play" else 3):
+            def other(env: BoardEnv, asked: int, wrong: int = wrong) -> str:
+                wrongs = [answer for answer in env.answers() if answer != env.solution()]
+                return wrongs[wrong % len(wrongs)] if wrongs else env.solution()
+            outcomes.append(_attempt(env, index, other)["outcome"])
+        each = problem.format != "play"
+        assert (all if each else any)(outcome == "failed" for outcome in outcomes), (
+            f"{where}: wrong answers give {outcomes}"
+            + ("" if each else ": every move tried passes it"))
+    return len(places)
 
 
 def _attempt(env: BoardEnv, index: int,

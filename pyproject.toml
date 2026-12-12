@@ -22,6 +22,7 @@ dependencies = [
 
 [project.scripts]
 boardgames-play = "boardgames_gym.play.client:main"
+boardgames-problems = "boardgames_gym.problems.cli:main"
 boardgames-check = "boardgames_gym.testing.cli:main"
 
 [project.urls]

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -206,8 +207,8 @@ class Pack:
         object.__setattr__(self, "problems", tuple(self.problems))
         if not self.problems:
             raise ValueError(f"pack {self.name!r} has no problem")
-        ids = [problem.id for problem in self.problems]
-        twice = sorted({one for one in ids if ids.count(one) > 1})
+        counted = Counter(problem.id for problem in self.problems)
+        twice = sorted(one for one, count in counted.items() if count > 1)
         if twice:
             raise ValueError(f"pack {self.name!r}: ids given twice: {twice[:5]}")
         if not self.sha256:

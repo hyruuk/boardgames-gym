@@ -41,8 +41,11 @@ def test_the_menu_offers_every_env_and_the_rows_follow_from_what_is_chosen():
     menu = StartMenu({"game": "Chess-v0"})
     assert [row.key for row in menu.rows()] == [
         "game", "rule:draws", "play", "opponent", "side", "show_targets", "fullscreen", "start"]
-    assert row(menu, "play").values == ("a game",)                 # chess ships no pack yet
+    assert row(menu, "play").values == ("a game", "problems")
     assert row(menu, "side").values == ("white", "black", "random")
+    assert row(StartMenu({"game": "Gomoku-v0"}), "play").values == ("a game",)   # no pack
+    chess_problems = StartMenu({"game": "Chess-v0", "play": "problems"})
+    assert "mate-in-1-choice" in row(chess_problems, "pack").values
     assert {"TicTacToe-v0", "ConnectFour-v0", "Chess-v0"} <= set(row(menu, "game").values)
     menu = StartMenu({"game": "ConnectFour-v0", "play": "problems"})
     assert [row.key for row in menu.rows()][5:13] == [

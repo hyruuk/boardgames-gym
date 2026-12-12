@@ -172,5 +172,14 @@ class Chess(Game):
                             - len(state.board.pieces(piece, not colour)))
                    for piece, worth in _WORTH.items())
 
+    def features(self, state: State) -> dict[str, int | float]:
+        """What a trial design may match positions on: the pieces on the board, the legal
+        moves, the pieces the side to move has more than the other in pawns, whether it is
+        white's move, and whether the side to move is in check."""
+        board = state.board
+        return {"pieces": len(board.piece_map()), "legal": len(state.moves),
+                "material": self.evaluate(state, int(not board.turn)),
+                "white": int(board.turn), "check": int(board.is_check())}
+
 
 register_env("Chess-v0", "chess")

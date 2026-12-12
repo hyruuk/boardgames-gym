@@ -128,7 +128,31 @@ A game's packs are the files of the `packs` folder beside its code. Each is name
 
 Each answer is proved by the rules, and the files are what `python -m boardgames_gym.games.kinarow.problems` writes from its seed. They are this repository's own work, given to the public domain (CC0-1.0).
 
-`uv run boardgames-check <game> -k problems` plays every problem of a game's packs three ways: its solution has to pass it, doing nothing has to fail it, and a wrong answer has to fail it.
+Chess's packs come from [Lichess's puzzle database](https://database.lichess.org/#puzzles), which Lichess makes from its players' games, rates by how the people who try each puzzle do, and gives to the public domain (CC0):
+
+| Pack | Problems |
+|---|---|
+| `core` | 26,027 puzzles to play: up to 200 of each of fifteen themes (mates in one to three, back-rank mates, forks, pins, skewers, discovered attacks, hanging pieces, deflections, attractions, sacrifices, trapped pieces, promotions, endgames) in each of ten bands of ratings from 600 to 2600. The bank that trial designs draw from |
+| `mate-in-1`, `tactics-easy`, `tactics-medium`, `tactics-hard` | 300 puzzles to play each: mates in one; every theme, rated under 1200, 1200 to 1800, and 1800 or more |
+| `mate-in-1-choice` | 300 choices: the one mating move among three moves that do not mate, checks first, then captures. `checks_offered` says how many of the four moves give check |
+| `mate-in-1-judge` | 300 judgements, "Can the side to move give checkmate with one move?": 150 positions where it can and 150 where it cannot, paired by how many pieces are on the board. Of those where it cannot, 75 are mates in two, which look like mates in one, and 75 are other tactics |
+| `cursor` | 100 `locate` problems on the positions of puzzles |
+
+Each puzzle keeps its Lichess id, rating, rating deviation and number of attempts (`difficulty`), its themes (`labels`), and what a design may match it on (`covariates`: pieces on the board, legal moves, material, side to move, moves in the solution, whether the first one captures or checks). As on Lichess, a position starts one move before the puzzle, with the opponent's move played first, and any move that mates at once is right. Only puzzles tried at least 1,000 times, with a popularity of 80 or more and a settled rating, are taken. No puzzle of the smaller packs is in `core`.
+
+The files are what `python -m boardgames_gym.games.chess.problems lichess_db_puzzle.csv.zst` writes from the copy of the database whose SHA-256 each pack's header gives (`source_sha256`); python-chess checks every position and plays every solution. Lichess replaces its file every month, so that copy, the file of 1 December 2026, is kept as a [release of this repository](https://github.com/hyruuk/boardgames-gym/releases/tag/lichess-puzzles-2026-12-01). The command needs the `zstd` command to read it.
+
+## See and prove packs
+
+```bash
+boardgames-problems list                              # every env's packs, with their counts
+boardgames-problems show ConnectFour-v0 connectfour   # a pack's header and what it holds
+boardgames-problems show ConnectFour-v0 connectfour win-001
+boardgames-problems check ConnectFour-v0              # prove every problem of its packs
+boardgames-problems check TicTacToe-v0 my-pack.toml   # or of a pack of your own
+```
+
+`check` plays every problem three ways: its solution has to pass it, doing nothing has to fail it, and a wrong answer has to fail it. `uv run boardgames-check <game> -k problems` does the same for 60 problems spread over each of a game's packs.
 
 ## Programs
 

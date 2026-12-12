@@ -30,5 +30,7 @@ jobs:
       - run: uv run pytest
       - name: The check command installs and starts
         run: uvx --from . boardgames-check --help
+      - name: The problems command installs and lists the packs
+        run: uvx --from . boardgames-problems list
       - name: The play command installs, starts, and plays some ticks with no screen
         run: uvx --from . boardgames-play --experiment --game TicTacToe-v0 --ticks 30
