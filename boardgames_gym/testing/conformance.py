@@ -119,7 +119,7 @@ def check_board(env_id: str) -> None:
         assert 0 <= player < game.players, f"flip_for names player {player}, who is not one"
     for code, painter in game.piece_codes.items():
         try:
-            check_painter(painter)
+            check_painter(painter, game.name)
         except ValueError as error:
             raise AssertionError(f"piece {code!r}: {error}") from None
 

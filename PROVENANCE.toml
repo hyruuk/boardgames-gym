@@ -67,3 +67,207 @@ generator = "python -m boardgames_gym.games.kinarow.problems"
 author = "the boardgames-gym authors"
 licence = "CC0-1.0"
 sha256 = "fdbd0443b2676d55f69b08dcaf4661f9b4f1df67c314efc97cabcf9309dde0c9"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/wK.svg"
+what = "A chess piece of the rhosgfx set, as Lichess ships it."
+source = "https://github.com/lichess-org/lila/blob/5b44d719ec5913dd62aa965f4b8d21e60a00c2c1/public/piece/rhosgfx/wK.svg"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+fetched = "2026-12-12"
+sha256 = "7c669f5fe1d59d480d4edaabf5354340dfb4aab298cad699ca42e9848525c3d8"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/wQ.svg"
+what = "A chess piece of the rhosgfx set, as Lichess ships it."
+source = "https://github.com/lichess-org/lila/blob/5b44d719ec5913dd62aa965f4b8d21e60a00c2c1/public/piece/rhosgfx/wQ.svg"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+fetched = "2026-12-12"
+sha256 = "aff8bfda174d092a7e6535b1fe65bd5e67019e338ad4c4c4c64ad4624c90839b"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/wR.svg"
+what = "A chess piece of the rhosgfx set, as Lichess ships it."
+source = "https://github.com/lichess-org/lila/blob/5b44d719ec5913dd62aa965f4b8d21e60a00c2c1/public/piece/rhosgfx/wR.svg"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+fetched = "2026-12-12"
+sha256 = "55fe7f6cb0aa2df8c89a5ce3ec3b7696abb0b7535fa7d7c8c4493af729d7e557"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/wB.svg"
+what = "A chess piece of the rhosgfx set, as Lichess ships it."
+source = "https://github.com/lichess-org/lila/blob/5b44d719ec5913dd62aa965f4b8d21e60a00c2c1/public/piece/rhosgfx/wB.svg"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+fetched = "2026-12-12"
+sha256 = "a421f3893411853a22f549b055befcbf533c9bb09931945f97cf76b814140bda"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/wN.svg"
+what = "A chess piece of the rhosgfx set, as Lichess ships it."
+source = "https://github.com/lichess-org/lila/blob/5b44d719ec5913dd62aa965f4b8d21e60a00c2c1/public/piece/rhosgfx/wN.svg"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+fetched = "2026-12-12"
+sha256 = "3167d995a48f7b8cf2f09fc1bb682653311d55470b01e79fd32efc227faeb9a1"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/wP.svg"
+what = "A chess piece of the rhosgfx set, as Lichess ships it."
+source = "https://github.com/lichess-org/lila/blob/5b44d719ec5913dd62aa965f4b8d21e60a00c2c1/public/piece/rhosgfx/wP.svg"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+fetched = "2026-12-12"
+sha256 = "6966a81c1551423e24cddb5a08e047d040c51521b890edc7c2ef9977bb3ad710"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/bK.svg"
+what = "A chess piece of the rhosgfx set, as Lichess ships it."
+source = "https://github.com/lichess-org/lila/blob/5b44d719ec5913dd62aa965f4b8d21e60a00c2c1/public/piece/rhosgfx/bK.svg"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+fetched = "2026-12-12"
+sha256 = "f793700444c85a7bd2882f58e9bbb6100245116b26272ce103e79a6a745fa76c"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/bQ.svg"
+what = "A chess piece of the rhosgfx set, as Lichess ships it."
+source = "https://github.com/lichess-org/lila/blob/5b44d719ec5913dd62aa965f4b8d21e60a00c2c1/public/piece/rhosgfx/bQ.svg"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+fetched = "2026-12-12"
+sha256 = "9ce603348bd7cc11fdef55656370694b126e2ae9947435baa17d7565c5f50329"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/bR.svg"
+what = "A chess piece of the rhosgfx set, as Lichess ships it."
+source = "https://github.com/lichess-org/lila/blob/5b44d719ec5913dd62aa965f4b8d21e60a00c2c1/public/piece/rhosgfx/bR.svg"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+fetched = "2026-12-12"
+sha256 = "3364c8b6b98c30a1dd7db07cc6184a162e2b0d67cdc037d7d02a684d60404021"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/bB.svg"
+what = "A chess piece of the rhosgfx set, as Lichess ships it."
+source = "https://github.com/lichess-org/lila/blob/5b44d719ec5913dd62aa965f4b8d21e60a00c2c1/public/piece/rhosgfx/bB.svg"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+fetched = "2026-12-12"
+sha256 = "67370d6187fe9dacec1c04509a4e49277a2b2b35eda62d54db334158839dc2cf"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/bN.svg"
+what = "A chess piece of the rhosgfx set, as Lichess ships it."
+source = "https://github.com/lichess-org/lila/blob/5b44d719ec5913dd62aa965f4b8d21e60a00c2c1/public/piece/rhosgfx/bN.svg"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+fetched = "2026-12-12"
+sha256 = "36448201d9f17b14bfdd4d8ee52bd8e4da38e4b9b3e433a7f44426d75c3892a3"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/bP.svg"
+what = "A chess piece of the rhosgfx set, as Lichess ships it."
+source = "https://github.com/lichess-org/lila/blob/5b44d719ec5913dd62aa965f4b8d21e60a00c2c1/public/piece/rhosgfx/bP.svg"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+fetched = "2026-12-12"
+sha256 = "a604ea6015f5285c60534b775cd611872bc4ab640f92b088426c320c05d3df53"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/wK.png"
+what = "The same piece drawn at 256 pixels from its SVG file, which is what the painter loads."
+generator = "python -m boardgames_gym.games.chess.sprites"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+sha256 = "417b9cb5d8b8117459259e9b512c18e43b0960f333006a4af729691f77423124"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/wQ.png"
+what = "The same piece drawn at 256 pixels from its SVG file, which is what the painter loads."
+generator = "python -m boardgames_gym.games.chess.sprites"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+sha256 = "5bfd6744253f80b9738b2c42440f2bff718de6549129fd83267be5f508cbc779"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/wR.png"
+what = "The same piece drawn at 256 pixels from its SVG file, which is what the painter loads."
+generator = "python -m boardgames_gym.games.chess.sprites"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+sha256 = "b447e654e81c1317c2174f988d479bba8b64d59008af96de39e2e3021a94d1cf"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/wB.png"
+what = "The same piece drawn at 256 pixels from its SVG file, which is what the painter loads."
+generator = "python -m boardgames_gym.games.chess.sprites"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+sha256 = "214ae22e363bcd0bde14b1c47e18f72ebdad2ee26a4ede17395eef64da575bb1"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/wN.png"
+what = "The same piece drawn at 256 pixels from its SVG file, which is what the painter loads."
+generator = "python -m boardgames_gym.games.chess.sprites"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+sha256 = "5acaa33df5f8b6a7d1fb2ea2fe76b584af080b1d0978b3a7b798f35c79b6a584"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/wP.png"
+what = "The same piece drawn at 256 pixels from its SVG file, which is what the painter loads."
+generator = "python -m boardgames_gym.games.chess.sprites"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+sha256 = "b67fe8679a26ffdac54fafb680bb0d09dc65fd7041a68210bd59453ebb0a7ae0"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/bK.png"
+what = "The same piece drawn at 256 pixels from its SVG file, which is what the painter loads."
+generator = "python -m boardgames_gym.games.chess.sprites"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+sha256 = "a521d7e58a3ffc06849c7b0400f4f7afd691516fdb34883f1f20c1795b07bab3"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/bQ.png"
+what = "The same piece drawn at 256 pixels from its SVG file, which is what the painter loads."
+generator = "python -m boardgames_gym.games.chess.sprites"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+sha256 = "9c14ad56182319cef0f0593d8f7febdf4a397d2500918680f8c68d9f8b566bfd"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/bR.png"
+what = "The same piece drawn at 256 pixels from its SVG file, which is what the painter loads."
+generator = "python -m boardgames_gym.games.chess.sprites"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+sha256 = "62582933d897b21cee60be4b4c62f90b4a276adb9e94b09fd96e9e7ed0a617b1"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/bB.png"
+what = "The same piece drawn at 256 pixels from its SVG file, which is what the painter loads."
+generator = "python -m boardgames_gym.games.chess.sprites"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+sha256 = "b6cade581a91e5bfe59a97fac1ce8638222b6ef64e8ae65a4512e3e46ace2dd5"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/bN.png"
+what = "The same piece drawn at 256 pixels from its SVG file, which is what the painter loads."
+generator = "python -m boardgames_gym.games.chess.sprites"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+sha256 = "9f06b8ae0c22d3c8bd8da9d13ffe71f8632f379e809f70e5f3d2d162a7eb34ac"
+
+[[file]]
+path = "boardgames_gym/games/chess/assets/rhosgfx/bP.png"
+what = "The same piece drawn at 256 pixels from its SVG file, which is what the painter loads."
+generator = "python -m boardgames_gym.games.chess.sprites"
+author = "RhosGFX (https://rhosgfx.itch.io/)"
+licence = "CC0-1.0"
+sha256 = "38047cd96f9287964fe46945b38b22dc7e4ada63a31ce46075c66de92182e00b"

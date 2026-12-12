@@ -11,10 +11,11 @@ Early. What is here now:
 | Game | Env ids | Packs of problems |
 |---|---|---|
 | k in a row | `TicTacToe-v0`, `FourInARow-v0` (4 by 9), `ConnectFour-v0`, `Gomoku-v0` | `tictactoe`, `fourinarow`, `connectfour` |
+| Chess (the rules of [python-chess](https://github.com/niklasf/python-chess)) | `Chess-v0` | none yet |
 
 Each env plays whole games against a bot, or attempts at problems, one an episode: a position, something to answer (a move, one of a few candidate moves, yes or no), a time limit. [docs/problems.md](docs/problems.md) is the reference.
 
-Chess, Go and checkers come next, with large banks of problems, the tools to build controlled trials from them, and stronger bots.
+Go and checkers come next, with large banks of problems for chess and Go, the tools to build controlled trials from them, and stronger bots.
 
 ## Use it from Python
 

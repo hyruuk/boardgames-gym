@@ -13,13 +13,15 @@ from importlib import resources
 import numpy as np
 import pygame
 
+from ..game import sprite_file
 from .layout import Spot
 from .scene import Scene
 
 BACKGROUND = (64, 64, 64)
 TEXT = (240, 240, 240)
 DIM_TEXT = (176, 176, 176)
-LIGHT_SQUARE, DARK_SQUARE = (236, 222, 196), (168, 132, 98)
+#: Cool squares, on which pieces of warm colours stand out, the light ones and the dark.
+LIGHT_SQUARE, DARK_SQUARE = (222, 227, 230), (140, 162, 173)
 GRID_FILL, GRID_LINE = (226, 214, 190), (92, 80, 66)
 LINES_FILL, LINES_LINE = (220, 180, 96), (40, 30, 20)
 TILE_FILL, TILE_EDGE = (96, 96, 96), (150, 150, 150)
@@ -31,20 +33,28 @@ CANDIDATE = (230, 159, 0)
 #: What a disc, a stone or a letter may be coloured.
 PIECE_COLOURS = {"black": (24, 24, 24), "white": (244, 244, 244), "red": (213, 94, 0),
                  "yellow": (240, 228, 66), "blue": (0, 114, 178), "green": (0, 158, 115)}
-#: The painters a piece code may name, each with the part of a cell its piece fills.
-PAINTERS = {"disc": 0.40, "stone": 0.47, "letter": 0.0}
+#: The painters a piece code may name, each with the part of a cell its piece fills (for a
+#: disc and a stone, its radius; for a sprite, its side).
+PAINTERS = {"disc": 0.40, "stone": 0.47, "letter": 0.0, "sprite": 0.94}
 
 
-def check_painter(painter: str) -> None:
+def check_painter(painter: str, game: str = "") -> None:
     """Refuse a piece code's painter that nothing here can draw.
 
-    :raises ValueError: its kind is none of :data:`PAINTERS`, or its colour none of
-        :data:`PIECE_COLOURS`.
+    :param game: the registered game whose piece it is, to find a sprite's picture.
+    :raises ValueError: its kind is none of :data:`PAINTERS`, its colour none of
+        :data:`PIECE_COLOURS`, or its sprite's picture is not there.
     """
     kind, _, rest = painter.partition(":")
     if kind not in PAINTERS:
         raise ValueError(f"painter {painter!r}: its kind is one of {list(PAINTERS)}")
-    if kind == "letter":
+    if kind == "sprite":
+        if not rest or "/" in rest:
+            raise ValueError(f"painter {painter!r}: 'sprite:NAME', for the picture NAME.png "
+                             f"of the game's sprites folder")
+        if game and not sprite_file(game, rest).is_file():
+            raise ValueError(f"painter {painter!r}: no picture {sprite_file(game, rest)}")
+    elif kind == "letter":
         letter, _, colour = rest.partition(":")
         if not letter or (colour and colour not in PIECE_COLOURS):
             raise ValueError(f"painter {painter!r}: 'letter:K' or 'letter:K:white', the colour "
@@ -60,6 +70,7 @@ class Painter:
     def __init__(self) -> None:
         pygame.font.init()
         self._fonts: dict[tuple[bool, int], pygame.font.Font] = {}
+        self._sprites: dict[tuple[str, int], pygame.Surface] = {}
         self._board_of: tuple | None = None
         self._board: pygame.Surface | None = None
 
@@ -151,7 +162,10 @@ class Painter:
         for target, painter, count in scene.pieces:
             spot = spots[target]
             kind, _, rest = painter.partition(":")
-            if kind == "letter":
+            if kind == "sprite":
+                picture = self._sprite(rest, round(scene.unit * PAINTERS[kind]))
+                surface.blit(picture, picture.get_rect(center=(spot.x, spot.y)))
+            elif kind == "letter":
                 letter, _, colour = rest.partition(":")
                 self._write(surface, letter, (spot.x, spot.y), round(scene.unit * 0.6),
                             PIECE_COLOURS[colour or "black"], bold=True)
@@ -231,6 +245,14 @@ class Painter:
             surface.blit(label, label.get_rect(midleft=(x, y)))
             x += label.get_width() + 8
             x += self._write(surface, option.text, (x, y), size, TEXT, anchor="left") + 28
+
+    def _sprite(self, name: str, side: int) -> pygame.Surface:
+        """The picture ``GAME/NAME`` at ``side`` pixels: read once, scaled once a size."""
+        if (name, side) not in self._sprites:
+            game, _, picture = name.partition("/")
+            read = pygame.image.load(str(sprite_file(game, picture)))
+            self._sprites[name, side] = pygame.transform.smoothscale(read, (side, side))
+        return self._sprites[name, side]
 
     # ---- words -------------------------------------------------------------------------
 

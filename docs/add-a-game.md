@@ -1,6 +1,6 @@
 # Add a game
 
-A game is one folder, `boardgames_gym/games/<name>/`, with one class. The core gives it everything else: the env and its twelve buttons, the cursor, the frames, a bot that plays at random, savestates, and the checks that say when it is done. `boardgames_gym/games/kinarow/` is the example to copy: about 140 lines give tic-tac-toe, gomoku, four-in-a-row and Connect Four.
+A game is one folder, `boardgames_gym/games/<name>/`, with one class. The core gives it everything else: the env and its twelve buttons, the cursor, the frames, a bot that plays at random, savestates, and the checks that say when it is done. `boardgames_gym/games/kinarow/` is the example to copy: about 140 lines give tic-tac-toe, gomoku, four-in-a-row and Connect Four. `boardgames_gym/games/chess/` shows a game of moves from square to square, with a choice at the end of some, on the rules of a library.
 
 Read the [rules for changing this repository](../AGENTS.md) first. They are short.
 
@@ -8,7 +8,7 @@ Read the [rules for changing this repository](../AGENTS.md) first. They are shor
 
 | Member | Required | What it is for |
 |---|---|---|
-| `name`, `piece_codes` | yes | The registry key (the folder's name); a painter for each kind of piece (`"disc:black"`, `"stone:white"`, `"letter:K"`) |
+| `name`, `piece_codes` | yes | The registry key (the folder's name); a painter for each kind of piece: `"disc:black"`, `"stone:white"`, `"letter:K"`, or `"sprite:wK"` for the picture `wK.png` of the game's `sprites` folder |
 | `__init__(**rules)`, `describe()` | yes | The rule options, checked; the same options back, as plain data |
 | `initial()`, `encode(state)`, `decode(text)` | yes | The start; a state as one line of text, and back |
 | `to_move`, `legal_moves`, `apply`, `result` | yes | The rules. A move is a string in the game's own notation |
@@ -65,6 +65,7 @@ Read the [rules for changing this repository](../AGENTS.md) first. They are shor
 - **A pass that is the only move is `forced`, not a tile.** A tile is for a pass the player may choose.
 - **`board()` follows from the rules alone.** It is asked for once, before any state exists.
 - **`pieces` returns data.** A game draws nothing.
+- **A picture is a file from somewhere.** A sprite is a PNG file in the game's folder, with an entry in `PROVENANCE.toml` and an open licence (rule 6). `games/chess/sprites.py` shows how PNG files are made from SVG files.
 - **The state remembers, the game object does not.** An attribute set in `__init__` and never changed is fine (a table of lines). A cache that grows as the game is played is not.
 - **`apply` refuses what is not legal** with a `ValueError`. The suite tries one.
 - **An episode takes every button as held when it starts.** A script that presses on the first tick sees nothing happen. Step once with no button first, as `MoveActions` does.

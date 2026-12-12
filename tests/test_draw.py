@@ -58,13 +58,26 @@ def test_the_same_scene_is_the_same_picture_from_two_painters():
     assert np.array_equal(Painter().frame(scene), Painter().frame(scene))
 
 
-@pytest.mark.parametrize("painter", ["disc:black", "stone:white", "letter:K", "letter:Q:red"])
+@pytest.mark.parametrize("painter", ["disc:black", "stone:white", "letter:K", "letter:Q:red",
+                                     "sprite:wK"])
 def test_painters_that_exist_are_taken(painter):
     check_painter(painter)
 
 
-@pytest.mark.parametrize("painter", ["sprite:x", "disc", "disc:pink", "letter", "letter:",
-                                     "letter:K:pink", ""])
+@pytest.mark.parametrize("painter", ["picture:x", "disc", "disc:pink", "letter", "letter:",
+                                     "letter:K:pink", "sprite:", "sprite:folder/x", ""])
 def test_a_painter_that_cannot_be_drawn_is_refused(painter):
     with pytest.raises(ValueError, match="painter"):
         check_painter(painter)
+
+
+def test_a_sprite_is_refused_when_its_game_has_no_such_picture_and_drawn_when_it_has():
+    check_painter("sprite:wK", "chess")
+    with pytest.raises(ValueError, match="no picture"):
+        check_painter("sprite:wX", "chess")
+    with pytest.raises(ValueError, match="no game"):
+        check_painter("sprite:wK", "checkersss")
+    bare = scene_of("chess")
+    with_king = dataclasses.replace(bare, pieces=(("e1", "sprite:chess/wK", 1),))
+    painter = Painter()
+    assert not np.array_equal(painter.frame(with_king), painter.frame(bare))

@@ -10,7 +10,7 @@ Read `AGENTS.md` (the eight rules) and `docs/add-a-game.md` (the steps and the t
 ## Checklist
 
 - [ ] The game is one folder, `boardgames_gym/games/<name>/`, and nothing outside `games/` changed.
-- [ ] `name` is the folder's name. `piece_codes` uses painters that exist (`disc`, `stone`, `letter`, with the colours of `boardgames_gym/render/draw.py`).
+- [ ] `name` is the folder's name. `piece_codes` uses painters that exist (`disc`, `stone`, `letter`, with the colours of `boardgames_gym/render/draw.py`; `sprite` for a PNG file of the game's own).
 - [ ] `__init__` checks every rule option and raises `ValueError` with what is allowed.
 - [ ] `describe()` returns exactly the options `__init__` takes.
 - [ ] The state is a frozen dataclass of tuples, strings and numbers. It holds the past the rules look at.

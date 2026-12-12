@@ -391,7 +391,7 @@ class BoardEnv(gymnasium.Env):
             standing = self._game.preview(self._state, tuple(episode.picked))
         if standing is None:
             standing = self._game.pieces(self._state)
-        pieces = tuple((spot.id, self._game.piece_codes[as_piece(standing[spot.id]).code],
+        pieces = tuple((spot.id, self._painters[as_piece(standing[spot.id]).code],
                         as_piece(standing[spot.id]).count)
                        for spot in layout.spots if spot.id in standing)
         spots = {spot.id for spot in layout.spots}
@@ -990,9 +990,14 @@ class BoardEnv(gymnasium.Env):
         from .render.draw import check_painter
         for code, painter in self._game.piece_codes.items():
             try:
-                check_painter(painter)
+                check_painter(painter, self._game.name)
             except ValueError as error:
                 raise ValueError(f"{self._game.name}: piece {code!r}: {error}") from None
+        # In a scene a sprite names its game, so that a scene alone says what is drawn.
+        self._painters = {
+            code: painter.replace("sprite:", f"sprite:{self._game.name}/", 1)
+            if painter.startswith("sprite:") else painter
+            for code, painter in self._game.piece_codes.items()}
 
     def _side_named(self, side: int | str) -> int | None:
         """The participant's player, or None when it is drawn each episode."""

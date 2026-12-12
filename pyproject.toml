@@ -16,6 +16,8 @@ dependencies = [
     "numpy",
     # Where every frame is drawn, off screen, and the play window.
     "pygame-ce",
+    # The rules of chess (python-chess, GPL-3.0-or-later: the reason for this package's licence).
+    "chess>=1.11.2",
 ]
 
 [project.scripts]
@@ -29,7 +31,8 @@ include = ["boardgames_gym*"]
 
 [tool.setuptools.package-data]
 boardgames_gym = ["fonts/*.ttf", "fonts/LICENSE-DejaVu", "games/*/packs/*.jsonl",
-                  "games/*/packs/*.jsonl.gz", "games/*/packs/*.toml"]
+                  "games/*/packs/*.jsonl.gz", "games/*/packs/*.toml",
+                  "games/*/assets/*/*.png", "games/*/assets/*/*.svg"]
 
 [dependency-groups]
 dev = [

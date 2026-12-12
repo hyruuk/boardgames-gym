@@ -22,9 +22,11 @@ from __future__ import annotations
 import abc
 import importlib
 import importlib.metadata
+import inspect
 import pkgutil
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, ClassVar, Final
 
 import gymnasium
@@ -186,8 +188,12 @@ class Game(abc.ABC):
     players: ClassVar[int] = 2
     #: Each player's name, as the screen and the log give it.
     player_names: ClassVar[tuple[str, ...]] = ("first", "second")
-    #: Each piece code's painter: ``"disc:black"``, ``"disc:white"``, ``"letter:K"``. Required.
+    #: Each piece code's painter: ``"disc:black"``, ``"stone:white"``, ``"letter:K"``, or
+    #: ``"sprite:wK"`` for the picture ``wK.png`` of the game's :attr:`sprites` folder.
+    #: Required.
     piece_codes: ClassVar[Mapping[str, str]]
+    #: The folder of the game's pictures, from the folder of its code.
+    sprites: ClassVar[str] = "assets"
     #: A playout with more moves than this is a bug of the game's.
     max_plies: ClassVar[int] = 10_000
     #: The game's own bots, by name: each is called with the game and returns a bot.
@@ -355,6 +361,17 @@ def changed_cells(game: Game, state: State, move: str) -> tuple[str, ...]:
     before, after = game.pieces(state), game.pieces(game.apply(state, move))
     return tuple(cell.id for cell in game.board().cells
                  if before.get(cell.id) != after.get(cell.id))
+
+
+def sprite_file(game: str, name: str) -> Path:
+    """The file of the picture ``name`` of the registered game ``game``.
+
+    :raises ValueError: no game has the name.
+    """
+    load_games()
+    if game not in _GAMES:
+        raise ValueError(f"no game {game!r}: one of {sorted(_GAMES)}")
+    return Path(inspect.getfile(_GAMES[game])).parent / _GAMES[game].sprites / f"{name}.png"
 
 
 def as_piece(piece: Piece | str) -> Piece:
