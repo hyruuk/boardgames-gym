@@ -17,6 +17,7 @@ Read the [rules for changing this repository](../AGENTS.md) first. They are shor
 | `picks(state, move)` | no | The targets selected, in order, to play a move. The default is the move itself, which suits a move that is one cell |
 | `confirm`, `forced`, `preview` | no | A move that asks "sure?"; a move played with no choice; the board part-way through a move |
 | `chance_outcomes` | no | What is drawn, with weights, when `to_move` returns `CHANCE` |
+| `evaluate(state, player)`, `bots` | no | How good a state is for a player, which the bots that look ahead rank states with; bots of the game's own ([bots.md](bots.md)) |
 
 ## Steps
 
@@ -87,4 +88,4 @@ Problems from elsewhere follow rule 6 of `AGENTS.md`: use them only if their sou
 
 ## What comes with later versions
 
-The tools to build controlled trials from a bank of problems, bots that search, and a play window. This guide will give their steps when they are here.
+The tools to build controlled trials from a bank of problems, and a play window. This guide will give their steps when they are here.

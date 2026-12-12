@@ -41,6 +41,7 @@ import gymnasium
 import numpy as np
 
 from .bots.registry import DEFAULT_BOT, make, resolve
+from .bots.worker import Worker
 from .core.buttons import (BACK, BUTTON_COUNT, BUTTONS, DIRECTIONS, NEXT, OPTIONS, SELECT,
                            Buttons)
 from .core.picks import PickTree, Selection, middle, pick_tree, reading_order
@@ -224,6 +225,11 @@ class BoardEnv(gymnasium.Env):
         self._opponent = resolve(opponent, self._game)
         self._bot = make(self._opponent, self._game)
         self._pack: Pack | None = None if problems is None else find(self._game, problems)
+        # A bot that searches answers from a process of its own: a tick never waits for it,
+        # but the one its move is due on.
+        self._worker: Worker | None = None
+        if self._pack is None and getattr(self._bot, "slow", False):
+            self._worker = Worker(self._game, opponent)
         for name, value, allowed in (("order", order, ORDERS), ("feedback", feedback, FEEDBACKS),
                                      ("on_wrong", on_wrong, ON_WRONG),
                                      ("yes_option", yes_option, (1, 2))):
@@ -342,7 +348,7 @@ class BoardEnv(gymnasium.Env):
         elif episode.phase == "reply":
             if episode.tick >= episode.reply_at:
                 move, by, episode.reply = episode.reply, episode.reply_by, None
-                reward = self._play(move, by)
+                reward = self._play(self._bots_move() if move is None else move, by)
         elif episode.phase_tick >= self._feedback_ticks:
             self._enter("done")
         self._keep_selection()
@@ -364,6 +370,8 @@ class BoardEnv(gymnasium.Env):
 
     def close(self) -> None:
         self._episode = self._state = self._tree = None
+        if self._worker is not None:
+            self._worker.close()
 
     # ---- what the env says of itself ---------------------------------------------------
 
@@ -614,6 +622,8 @@ class BoardEnv(gymnasium.Env):
         self._tree = None
         if episode.phase == "response" and self._format() in ("game", "play"):
             self._tree = self._pick_tree()
+        if episode.phase == "reply" and episode.reply is None:
+            self._worker.ask(episode.start, episode.moves, self._bots_seed())
 
     # ---- an episode's course -----------------------------------------------------------
 
@@ -745,14 +755,29 @@ class BoardEnv(gymnasium.Env):
             self._wait_for(forced, "forced")
         elif mover == episode.side:
             self._open_the_window()
+        elif self._worker is None:
+            self._wait_for(self._checked(self._bot.choose(game, self._state, self._bots_seed())),
+                           "bot")
         else:
-            move = self._bot.choose(game, self._state,
-                                    mix(episode.root, _FOR_BOT, len(episode.moves)))
-            if move not in game.legal_moves(self._state):
-                raise RuntimeError(f"bot {self._opponent.spec!r} answered {move!r}, which is "
-                                   f"not a move in {game.encode(self._state)!r}")
-            self._wait_for(move, "bot")
+            self._worker.ask(episode.start, episode.moves, self._bots_seed())
+            self._wait_for(None, "bot")
         return 0.0
+
+    def _bots_seed(self) -> int:
+        """What the bot draws from for its next move: the episode's root and the move's
+        number."""
+        return mix(self._episode.root, _FOR_BOT, len(self._episode.moves))
+
+    def _bots_move(self) -> str:
+        """The move asked of the bot's process, waited for if it is not there yet."""
+        return self._checked(self._worker.answer())
+
+    def _checked(self, move: str) -> str:
+        """:raises RuntimeError: the bot's ``move`` is not legal."""
+        if move not in self._game.legal_moves(self._state):
+            raise RuntimeError(f"bot {self._opponent.spec!r} answered {move!r}, which is not "
+                               f"a move in {self._game.encode(self._state)!r}")
+        return move
 
     def _go_on_with_the_problem(self) -> float:
         """Go to the phase the attempt calls for: the preview, a move of the script (played
@@ -784,7 +809,9 @@ class BoardEnv(gymnasium.Env):
         if self._format() in ("game", "play"):
             self._tree = self._pick_tree()
 
-    def _wait_for(self, move: str, by: str) -> None:
+    def _wait_for(self, move: str | None, by: str) -> None:
+        """Play ``move`` once the reply's delay has passed; None for the move asked of the
+        bot's process, which is taken then."""
         episode = self._episode
         episode.reply, episode.reply_by = move, by
         episode.reply_at = episode.tick + self._reply_ticks

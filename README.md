@@ -15,7 +15,7 @@ Early. What is here now:
 
 Each env plays whole games against a bot, or attempts at problems, one an episode: a position, something to answer (a move, one of a few candidate moves, yes or no), a time limit. [docs/problems.md](docs/problems.md) is the reference.
 
-Go and checkers come next, with large banks of problems for chess and Go, the tools to build controlled trials from them, and stronger bots.
+Go and checkers come next, with large banks of problems for chess and Go, the tools to build controlled trials from them, and engines as stronger opponents.
 
 ## Use it from Python
 
@@ -32,6 +32,8 @@ print(info["outcome"], info["reason"])
 ```
 
 Problems are played the same way: `gymnasium.make("ConnectFour-v0", problems="connectfour", response_seconds=10)`, and `reset(seed=s)` plays the pack's problem at place `s`.
+
+The opponent is `random`, `greedy`, `alphabeta?depth=N` or `mcts?playouts=N`: [docs/bots.md](docs/bots.md).
 
 An action is twelve buttons, each held or not during the tick:
 

@@ -13,10 +13,12 @@ from typing import Any
 
 from ..game import Game
 from . import Bot
-from .generic import RandomBot
+from .generic import AlphaBetaBot, GreedyBot, MctsBot, RandomBot
 
 #: The bots that play any game, by id: each is called with the game and the spec's options.
-GENERIC_BOTS: Mapping[str, Callable[..., Bot]] = {"random": lambda game: RandomBot()}
+GENERIC_BOTS: Mapping[str, Callable[..., Bot]] = {
+    "random": lambda game: RandomBot(), "greedy": lambda game: GreedyBot(),
+    "alphabeta": AlphaBetaBot, "mcts": MctsBot}
 #: The bot an env's opponent is when nothing names one.
 DEFAULT_BOT = "random"
 

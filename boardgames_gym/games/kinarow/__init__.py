@@ -135,6 +135,19 @@ class KInARow(Game):
         return {self._cell(row, col): disc for row, line in enumerate(state.grid)
                 for col, disc in enumerate(line) if disc != "."}
 
+    def evaluate(self, state: State, player: int) -> float:
+        """The stretches of ``k`` cells that only one side has discs in, each worth ten
+        times more with each disc: ``player``'s, less the other side's."""
+        grid, mine, total = state.grid, _DISCS[player], 0.0
+        for line in self._lines:
+            discs = "".join(grid[row][col] for row, col in line)
+            for start in range(len(discs) - self.k + 1):
+                stretch = discs[start:start + self.k].replace(".", "")
+                if stretch and stretch == stretch[0] * len(stretch):
+                    worth = 10.0 ** (len(stretch) - 1)
+                    total += worth if stretch[0] == mine else -worth
+        return total
+
 
 register_env("TicTacToe-v0", "kinarow", rows=3, cols=3, k=3)
 register_env("FourInARow-v0", "kinarow", rows=4, cols=9, k=4)
