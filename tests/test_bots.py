@@ -152,6 +152,116 @@ def test_a_process_that_cannot_make_its_bot_or_is_asked_nonsense_says_so():
         worker.ask(game.encode(game.initial()), [], 0)
 
 
+#: A bot that is at its move for longer than any test lasts.
+ENDLESS = "mcts?playouts=100000"
+
+
+def test_asking_never_waits_and_a_process_at_a_move_nobody_takes_is_given_up():
+    game = make_game("kinarow", rows=6, cols=7, k=4, gravity=True)
+    start = game.encode(game.initial())
+    worker = Worker(game, ENDLESS)
+    try:
+        assert worker.ready()                            # nothing is asked
+        worker.ask(start, [], 0)
+        first = worker._process
+        assert not worker.ready()
+        worker.ask(start, [], 0)                         # the same again: it is on its way
+        assert worker._process is first and first.poll() is None
+        worker.ask(start, ["d1"], 1)                     # another: the first is given up
+        assert worker._process is not first and first.poll() is not None
+        assert not worker.ready()
+    finally:
+        worker.close()
+    assert worker._process.poll() is not None and worker.ready()
+    with pytest.raises(RuntimeError, match="no move was asked"):
+        worker.answer()
+
+
+def test_a_move_that_is_there_and_never_taken_is_thrown_away():
+    game = make_game("kinarow")
+    start = game.encode(game.initial())
+    worker = Worker(game, "alphabeta?depth=1")
+    try:
+        worker.ask(start, [], 0)
+        while not worker.ready():
+            pass
+        process = worker._process
+        worker.ask(start, ["b2"], 1)                     # the first answer is for nobody
+        assert worker._process is process
+        after = game.apply(game.initial(), "b2")
+        assert worker.answer() == bot("alphabeta?depth=1", game).choose(game, after, 1)
+    finally:
+        worker.close()
+
+
+def test_the_env_says_when_a_step_would_wait_for_the_bot():
+    env = make_env("ConnectFour-v0", opponent=ENDLESS, reply_seconds=0.1)
+    try:
+        env.reset(seed=2)
+        assert not env.thinking()
+        env.step(IDLE)
+        select = IDLE.copy()
+        select[4] = 1
+        env.step(select)                                 # the participant's move
+        assert env.sample()["move_by"] == "participant" and not env.thinking()
+        for _ in range(4):                               # the move is due at the sixth tick
+            env.step(IDLE)
+            assert not env.thinking()
+        env.step(IDLE)
+        assert env.thinking() and env.sample()["phase"] == "reply"
+    finally:
+        env.close()
+    assert env._worker._process.poll() is not None       # and closing does not wait either
+
+
+def test_a_game_stepped_only_when_the_bot_is_there_is_the_same_game():
+    arguments = {"opponent": "alphabeta?depth=3", "reply_seconds": 0.05, "feedback_seconds": 0.0}
+    waited, held = make_env("ConnectFour-v0", **arguments), make_env("ConnectFour-v0",
+                                                                    **arguments)
+    try:
+        waited.reset(seed=6)
+        held.reset(seed=6)
+        select = IDLE.copy()
+        select[4] = 1
+        for tick in range(400):
+            action = select if tick % 7 == 0 else IDLE
+            waited.step(action)                          # waits for the bot when it has to
+            while held.thinking():
+                pass                                     # a window would draw here
+            held.step(action)
+            assert waited.sample() == held.sample()
+            if waited.sample()["phase"] == "done":
+                break
+        assert waited.sample()["ply"] >= 6
+    finally:
+        waited.close()
+        held.close()
+
+
+def test_mcts_can_stop_its_playouts_early_and_ask_the_game_how_it_stands():
+    game = make_game("kinarow", rows=6, cols=7, k=4, gravity=True)
+    state = game.initial()
+    short, whole = bot("mcts?playouts=60&plies=4", game), bot("mcts?playouts=60", game)
+    assert (short.plies, whole.plies) == (4, None)
+    assert short.choose(game, state, 3) == short.choose(game, state, 3)
+    assert short.choose(game, state, 3) in game.legal_moves(state)
+    for spec, message in (("mcts?plies=0", "mcts plies 0"), ("mcts?plies=1.5", "mcts plies"),
+                          ("mcts?plies=many", "mcts plies")):
+        with pytest.raises(ValueError, match=message):
+            resolve(spec, game)
+
+
+def test_chess_has_an_mcts_of_its_own_that_plays_a_game_out_for_a_few_moves():
+    chess = make_game("chess")
+    assert bot("mcts", chess).plies == 8 and bot("mcts?playouts=200&plies=12", chess).plies == 12
+    assert bot("mcts", make_game("kinarow")).plies is None
+    queen = chess.decode("rnb1kbnr/pppp1ppp/8/4p3/4P2q/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3")
+    mate = chess.decode("6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1")
+    searching = bot("mcts?playouts=200", chess)
+    assert searching.choose(chess, queen, 1) == "f3h4"   # the knight takes the queen
+    assert searching.choose(chess, mate, 1) == "a1a8"
+
+
 def played(opponent: str, seed: int, **arguments) -> list:
     """The positions of a game in which the participant plays moves drawn from ``seed``."""
     env = MoveActions(make_env("ConnectFour-v0", opponent=opponent, reply_seconds=0.1,

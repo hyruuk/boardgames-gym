@@ -162,10 +162,18 @@ class App:
         if self._terminated:
             self._after_the_episode()
             return
+        if self.thinking():
+            return      # the env's time stands still, and the window lives on
         _, _, self._terminated, _, info = self.env.step(held)
         if self._terminated and self.run is not None:
             self.results.append({key: info[key] for key in ("problem", "outcome", "reason")})
             self.run.record(info["outcome"], info["reason"])
+
+    def thinking(self) -> bool:
+        """Whether a bot's move is due and not worked out yet: nothing is stepped until it
+        is."""
+        return (self.screen == "playing" and self.env is not None and not self._terminated
+                and self.env.unwrapped.thinking())
 
     def _after_the_episode(self) -> None:
         self._episodes += 1
@@ -275,7 +283,8 @@ class App:
             self._painter.panel(surface, f"{passed} of {len(self.results)} attempts passed",
                                 [], -1, ["select: back to the menu"])
         elif not self.experiment:
-            self._painter.line(surface, "Esc: pause, and the keys", DIM)
+            self._painter.line(surface, "the opponent is thinking        Esc: pause"
+                               if self.thinking() else "Esc: pause, and the keys", DIM)
         return surface
 
 

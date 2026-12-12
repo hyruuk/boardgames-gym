@@ -162,6 +162,28 @@ def test_the_menu_starts_a_game_and_esc_pauses_it():
     app.leave()
 
 
+def test_the_window_lives_while_a_bot_searches():
+    endless = Setup("ConnectFour-v0", {"opponent": "mcts?playouts=100000", "side": "black",
+                                       "reply_seconds": 0.1}, "next", 0, False)
+    app = App(endless)
+    try:
+        assert not app.thinking()
+        app.tick(IDLE)
+        press_button(app, "select")                      # the participant's move
+        for _ in range(200):                             # none of these ticks waits
+            app.tick(IDLE)
+        sample = app.env.unwrapped.sample()
+        assert app.thinking() and sample["phase"] == "reply" and sample["ply"] == 1
+        assert app.picture().get_size() == (1024, 768)   # and says that the bot thinks
+        app.press("back")                                # Esc still pauses
+        assert app.screen == "paused" and not app.thinking()
+        app.press("back")
+        assert app.screen == "playing"
+    finally:
+        app.leave()                                      # and leaving does not wait
+    assert app.screen == "menu"
+
+
 def test_a_setup_that_the_env_refuses_is_said_in_the_menu():
     app = App(saved={"game": "TicTacToe-v0", "rule:k": 6})
     go_to(app, "start")

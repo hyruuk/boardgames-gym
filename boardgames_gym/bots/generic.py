@@ -137,17 +137,26 @@ class MctsBot:
     """Plays ``playouts`` games out at random from where it is, more of them down the moves
     that go well (UCT), and plays the move it tried most.
 
+    A game that is long to play out (chess) is played for ``plies`` moves only, and the
+    game's evaluation says how it stands then: half a win when it favours neither side,
+    nearer a whole one the more it favours the bot.
+
     :param playouts: how many games it plays out, from 1.
-    :raises ValueError: ``playouts`` is not a whole number from 1 to 100000.
+    :param plies: how many moves it plays a game out for at most; None for to its end.
+    :raises ValueError: ``playouts`` is not a whole number from 1 to 100000, or ``plies``
+        not one from 1 to 10000.
     """
 
     slow = True
 
-    def __init__(self, game: Game, playouts: int = 50) -> None:
+    def __init__(self, game: Game, playouts: int = 50, plies: int | None = None) -> None:
         if (isinstance(playouts, bool) or not isinstance(playouts, int)
                 or not 1 <= playouts <= 100_000):
             raise ValueError(f"mcts playouts {playouts!r}: a whole number from 1 to 100000")
-        self.playouts = playouts
+        if plies is not None and (isinstance(plies, bool) or not isinstance(plies, int)
+                                  or not 1 <= plies <= 10_000):
+            raise ValueError(f"mcts plies {plies!r}: a whole number from 1 to 10000")
+        self.playouts, self.plies = playouts, plies
 
     def choose(self, game: Game, state: State, seed: int) -> str:
         draws, player = Draws(seed), game.to_move(state)
@@ -195,18 +204,22 @@ class MctsBot:
                 math.log(node.visits) / child.visits)
         return max(node.children, key=promise)
 
-    @staticmethod
-    def _play_out(game: Game, state: State, player: int, draws: Draws) -> float:
-        """Play ``state`` out with random moves; 1 for a win of ``player``'s, 0.5 for a draw,
-        0 for a loss."""
-        for _ in range(game.max_plies):
+    def _play_out(self, game: Game, state: State, player: int, draws: Draws) -> float:
+        """Play ``state`` out with random moves, to the end or for ``plies`` moves; 1 for a
+        win of ``player``'s, 0.5 for a draw, 0 for a loss, and in between for a game that is
+        not over, by the game's evaluation."""
+        plies = game.max_plies if self.plies is None else self.plies
+        for ply in range(plies + 1):
             result = game.result(state)
             if result is not None:
                 return 0.5 if result.winner is None else float(result.winner == player)
+            if ply == plies:
+                break
             if game.to_move(state) == CHANCE:
                 outcomes = game.chance_outcomes(state)
                 move = outcomes[draws.weighted([weight for _, weight in outcomes])][0]
             else:
                 move = draws.choice(game.legal_moves(state))
             state = game.apply(state, move)
-        return 0.5
+        worth = _judged(game, state, player)
+        return 0.5 + 0.5 * worth / (1.0 + abs(worth))

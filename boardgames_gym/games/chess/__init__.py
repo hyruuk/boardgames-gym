@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 import chess
 
+from boardgames_gym.bots.generic import MctsBot
 from boardgames_gym.game import Board, Cell, Choice, Game, Result, register_env, register_game
 
 #: What a pawn may become, by the letter UCI gives it and the name of its choice.
@@ -31,6 +32,13 @@ _REASONS = {"checkmate": "checkmate", "stalemate": "stalemate",
 #: A pawn's worth, and the other pieces' in pawns.
 _WORTH = {chess.PAWN: 1.0, chess.KNIGHT: 3.0, chess.BISHOP: 3.0, chess.ROOK: 5.0,
           chess.QUEEN: 9.0, chess.KING: 0.0}
+
+
+def _mcts(game: Game, playouts: int = 50, plies: int = 8) -> MctsBot:
+    """``mcts`` for chess. A game of chess played out at random is long, and a draw nearly
+    every time; so each is played for ``plies`` moves, and the pieces left say how it
+    stands."""
+    return MctsBot(game, playouts, plies)
 
 
 @dataclass(frozen=True)
@@ -63,6 +71,7 @@ class Chess(Game):
     sprites = "assets/rhosgfx"
     max_plies = 12_000
     menu = {"draws": ("automatic", "strict")}
+    bots = {"mcts": _mcts}
 
     def __init__(self, fen: str | None = None, chess960_index: int | None = None,
                  draws: str = "automatic") -> None:

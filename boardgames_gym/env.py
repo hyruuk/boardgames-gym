@@ -368,6 +368,16 @@ class BoardEnv(gymnasium.Env):
             self._drawn = (scene, self._painter.frame(scene))
         return self._drawn[1]
 
+    def thinking(self) -> bool:
+        """Whether the next ``step`` has to wait: the bot's move is due, and the process that
+        works it out has not answered yet. A window steps only when this is False, and so
+        stays alive while a bot searches; the episode is the same either way, since it
+        counts ticks and reads no clock."""
+        episode = self._episode
+        return (self._worker is not None and episode is not None
+                and episode.phase == "reply" and episode.reply is None
+                and episode.tick + 1 >= episode.reply_at and not self._worker.ready())
+
     def close(self) -> None:
         self._episode = self._state = self._tree = None
         if self._worker is not None:
