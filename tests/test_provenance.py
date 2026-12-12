@@ -24,7 +24,7 @@ def entries() -> dict[str, dict]:
 
 def test_every_file_of_the_package_that_is_not_python_is_named():
     package = REPOSITORY / "boardgames_gym"
-    shipped = {str(path.relative_to(REPOSITORY)) for path in package.rglob("*")
+    shipped = {path.relative_to(REPOSITORY).as_posix() for path in package.rglob("*")
                if path.is_file() and path.suffix != ".py" and "__pycache__" not in path.parts}
     unnamed = sorted(shipped - set(entries()))
     assert not unnamed, f"shipped with no entry in PROVENANCE.toml: {unnamed}"
