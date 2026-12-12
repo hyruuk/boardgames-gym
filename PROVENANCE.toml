@@ -1,0 +1,45 @@
+# Every file of this repository that came from elsewhere: where from, whose it is, and the
+# licence that lets it be given on. tests/test_provenance.py refuses a file of the package
+# that is not Python and is not named here, a licence that is not in its list of open ones,
+# and a file that is no longer the bytes hashed here.
+
+[[file]]
+path = "LICENSE"
+what = "The GNU General Public License, version 3: this repository's own licence."
+source = "https://www.gnu.org/licenses/gpl-3.0.txt"
+author = "Free Software Foundation, Inc."
+licence = "GPL-3.0-or-later"
+fetched = "2026-12-12"
+sha256 = "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+
+[[file]]
+path = "boardgames_gym/fonts/DejaVuSans.ttf"
+what = "The font of the words on a frame."
+source = "https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2"
+source_sha256 = "fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7"
+author = "Bitstream, Inc.; Tavmjong Bah; the DejaVu fonts team (whose changes are in the public domain)"
+licence = "Bitstream-Vera"
+licence_file = "boardgames_gym/fonts/LICENSE-DejaVu"
+fetched = "2026-12-12"
+sha256 = "7da195a74c55bef988d0d48f9508bd5d849425c1770dba5d7bfc6ce9ed848954"
+
+[[file]]
+path = "boardgames_gym/fonts/DejaVuSans-Bold.ttf"
+what = "The bold font of the words on a frame."
+source = "https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2"
+source_sha256 = "fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7"
+author = "Bitstream, Inc.; Tavmjong Bah; the DejaVu fonts team (whose changes are in the public domain)"
+licence = "Bitstream-Vera"
+licence_file = "boardgames_gym/fonts/LICENSE-DejaVu"
+fetched = "2026-12-12"
+sha256 = "e6476c1b80502924294eed40894c5b18e06c181444ca953e5334262df9c27724"
+
+[[file]]
+path = "boardgames_gym/fonts/LICENSE-DejaVu"
+what = "The licence of the DejaVu fonts, as their release gives it."
+source = "https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2"
+source_sha256 = "fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7"
+author = "Bitstream, Inc.; Tavmjong Bah; the DejaVu fonts team"
+licence = "Bitstream-Vera"
+fetched = "2026-12-12"
+sha256 = "7a083b136e64d064794c3419751e5c7dd10d2f64c108fe5ba161eae5e5958a93"

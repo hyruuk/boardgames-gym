@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "boardgames-gym"
+version = "0.1.0"
+description = "Classical board games as Gymnasium envs played with buttons, by people and by agents: games against bots, and problems as controlled trials."
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE", "boardgames_gym/fonts/LICENSE-DejaVu"]
+authors = [{ name = "Yann Harel" }]
+dependencies = [
+    "gymnasium>=1.0",
+    "numpy",
+    # Where every frame is drawn, off screen, and the play window.
+    "pygame-ce",
+]
+
+[project.scripts]
+boardgames-check = "boardgames_gym.testing.cli:main"
+
+[project.urls]
+Repository = "https://github.com/hyruuk/boardgames-gym"
+
+[tool.setuptools.packages.find]
+include = ["boardgames_gym*"]
+
+[tool.setuptools.package-data]
+boardgames_gym = ["fonts/*.ttf", "fonts/LICENSE-DejaVu"]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# ruff's default set, written out so a machine with a ruff config of its own checks the same rules.
+select = ["E4", "E7", "E9", "F"]

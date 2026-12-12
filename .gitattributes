@@ -1,0 +1,5 @@
+# A checkout must never change the bytes that PROVENANCE.toml hashes: every text file keeps
+# its line feeds on every system, and fonts and pictures are bytes.
+* text=auto eol=lf
+*.ttf binary
+*.png binary
