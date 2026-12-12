@@ -196,6 +196,8 @@ class Game(abc.ABC):
     sprites: ClassVar[str] = "assets"
     #: A playout with more moves than this is a bug of the game's.
     max_plies: ClassVar[int] = 10_000
+    #: The rules a menu offers a player to change, each with the values to choose among.
+    menu: ClassVar[Mapping[str, tuple[Any, ...]]] = {}
     #: The game's own bots, by name: each is called with the game and returns a bot.
     bots: ClassVar[Mapping[str, Callable[..., Any]]] = {}
     #: Questions about a position with an exact yes or no, by name, for judgement problems.

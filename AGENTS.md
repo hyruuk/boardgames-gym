@@ -15,6 +15,7 @@ These rules hold for people and for coding agents. To add a game, follow [docs/a
 | `boardgames_gym/problems/` | Problems, packs and their files, which problem an episode plays, programs |
 | `boardgames_gym/testing/` | The conformance suite and the `boardgames-check` command |
 | `boardgames_gym/wrappers.py` | `MoveActions`, for agents that think in moves |
+| `boardgames_gym/play/` | `boardgames-play`: the start menu as data, the settings kept, the window |
 | `tests/toys.py`, `tests/broken.py` | Toy games that use every part of the interface; broken games the suite must catch |
 
 ## The rules

@@ -107,6 +107,17 @@ def check_rules(env_id: str) -> None:
     assert again.encode(again.initial()) == game.encode(game.initial()), (
         "made again from describe(), the game starts from another position")
     assert len(game.player_names) == game.players, "one name a player"
+    for rule, values in game.menu.items():
+        assert rule in described and values, (
+            f"menu offers {rule!r}, which is no rule of the game's, or offers no value for it")
+        for value in values:
+            try:
+                type(game)(**{**described, rule: value})
+            except ValueError:
+                pass    # a value that does not go with the other rules is refused cleanly
+            except Exception as error:
+                raise AssertionError(f"menu: {rule}={value!r} raised {error!r}, not a "
+                                     f"ValueError") from None
 
 
 def check_board(env_id: str) -> None:

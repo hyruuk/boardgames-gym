@@ -4,6 +4,36 @@ Classical board games as [Gymnasium](https://gymnasium.farama.org) envs, played 
 
 It is made for experiments in which people play in a scanner, and it is the board-game engine of [NeuroimaGym](https://github.com/tomov/fmri-gym).
 
+## Play
+
+```bash
+uvx --from https://github.com/hyruuk/boardgames-gym/archive/main.zip boardgames-play
+```
+
+Or, in a checkout of this repository, `uv run boardgames-play`. It needs [uv](https://docs.astral.sh/uv/) and nothing else.
+
+The start menu chooses the game and its rules, then a game against a bot (which one, and your side) or the problems of a pack (their order, a time limit, what follows a fail). It remembers what you chose. The window plays the same env that the code below steps: your keys hold its twelve buttons, and nothing else touches the game.
+
+| Button | Keyboard | Controller |
+|---|---|---|
+| cursor | arrows, or W A S D | left stick, or the D-pad |
+| select | Space, or Enter | A |
+| back | Backspace | B, or Back |
+| previous / next | Q / E, or , / . | the two shoulder buttons |
+| options 1 to 4 | 1 2 3 4 | A B X Y, while they are shown |
+| pause, and the keys | Esc | Start |
+
+With problems, N and P go to the next and the previous one, and R starts the attempt over. F11 switches between a window and the whole screen.
+
+```bash
+boardgames-play --list                                    # the games, their packs, the opponents
+boardgames-play --game Chess-v0 --opponent alphabeta?depth=3 --side black
+boardgames-play --game ConnectFour-v0 --problems connectfour --response-seconds 10
+boardgames-play --game TicTacToe-v0 --rule rows=5 --rule cols=5 --rule k=4
+```
+
+`--experiment` plays what the flags say and nothing else: no menu, no settings read or kept, problems once through in their order with no key to skip one, and `--results FILE` writes each attempt's outcome.
+
 ## Status
 
 Early. What is here now:

@@ -17,6 +17,7 @@ Read the [rules for changing this repository](../AGENTS.md) first. They are shor
 | `picks(state, move)` | no | The targets selected, in order, to play a move. The default is the move itself, which suits a move that is one cell |
 | `confirm`, `forced`, `preview` | no | A move that asks "sure?"; a move played with no choice; the board part-way through a move |
 | `chance_outcomes` | no | What is drawn, with weights, when `to_move` returns `CHANCE` |
+| `menu` | no | The rules the start menu of `boardgames-play` lets a player change, each with the values to choose among |
 | `evaluate(state, player)`, `bots` | no | How good a state is for a player, which the bots that look ahead rank states with; bots of the game's own ([bots.md](bots.md)) |
 
 ## Steps
@@ -33,13 +34,14 @@ Read the [rules for changing this repository](../AGENTS.md) first. They are shor
 10. Add `register_env("<Name>-v0", "<name>")` at the bottom of the file.
 11. Run `uv run boardgames-check <name> -k playouts`. Correct what it reports.
 12. Run `uv run boardgames-check <name> --frames <folder>`. Look at the pictures.
-13. Write `picks` if a move takes more than one selection.
-14. Add tiles, zones, choices, `confirm`, `forced` or `preview` where the table below calls for them.
-15. Run `uv run boardgames-check <name>`. Correct what it reports until every check passes.
-16. Write `tests/test_<name>.py` for the rules: each way to win, each way to draw, each refusal.
-17. Add the game's row to the table in `README.md`.
-18. Run `uv run ruff check .` and `uv run pytest`.
-19. Commit. End the message with `Checked:` and `Not checked:`.
+13. Run `uv run boardgames-play --game <Name>-v0`. Play a game by hand.
+14. Write `picks` if a move takes more than one selection.
+15. Add tiles, zones, choices, `confirm`, `forced` or `preview` where the table below calls for them.
+16. Run `uv run boardgames-check <name>`. Correct what it reports until every check passes.
+17. Write `tests/test_<name>.py` for the rules: each way to win, each way to draw, each refusal.
+18. Add the game's row to the table in `README.md`.
+19. Run `uv run ruff check .` and `uv run pytest`.
+20. Commit. End the message with `Checked:` and `Not checked:`.
 
 ## Which part of the interface for which need
 

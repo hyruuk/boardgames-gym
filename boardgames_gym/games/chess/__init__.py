@@ -62,6 +62,7 @@ class Chess(Game):
                    for colour in "wb" for piece in "KQRBNP"}
     sprites = "assets/rhosgfx"
     max_plies = 12_000
+    menu = {"draws": ("automatic", "strict")}
 
     def __init__(self, fen: str | None = None, chess960_index: int | None = None,
                  draws: str = "automatic") -> None:

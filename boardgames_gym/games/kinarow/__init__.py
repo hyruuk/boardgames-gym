@@ -39,6 +39,9 @@ class KInARow(Game):
     name = "kinarow"
     player_names = ("black", "white")
     piece_codes = {"X": "disc:black", "O": "disc:white"}
+    menu = {"rows": (3, 4, 5, 6, 7, 8, 9, 11, 13, 15, 19),
+            "cols": (3, 4, 5, 6, 7, 8, 9, 11, 13, 15, 19), "k": (3, 4, 5, 6),
+            "gravity": (False, True)}
 
     def __init__(self, rows: int = 3, cols: int = 3, k: int = 3, gravity: bool = False) -> None:
         sizes = {"rows": rows, "cols": cols, "k": k}

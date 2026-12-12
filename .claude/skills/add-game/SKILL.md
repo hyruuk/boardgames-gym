@@ -19,6 +19,7 @@ Read `AGENTS.md` (the eight rules) and `docs/add-a-game.md` (the steps and the t
 - [ ] `register_env` gives each env id, at the bottom of the file.
 - [ ] `uv run boardgames-check <name>` passes every check.
 - [ ] `uv run boardgames-check <name> --frames <folder>` was run, and you looked at the pictures.
+- [ ] `menu` names the rules a player may change in the start menu, if any, and `uv run boardgames-play --game <Name>-v0 --ticks 60` starts.
 - [ ] `tests/test_<name>.py` tests the rules themselves: wins, draws, refusals, the notation.
 - [ ] If the game has packs: each problem's answer is proved, the packs are what `games/<name>/problems.py` writes from its seed, each pack file has a `PROVENANCE.toml` entry, and `uv run boardgames-check <name> -k problems` passes.
 - [ ] The README's table has the game's row.
