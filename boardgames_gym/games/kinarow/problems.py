@@ -145,7 +145,7 @@ def problems(name: str) -> list[Problem]:
     for number, (text, answer) in enumerate(judged, 1):
         mover = names[game.decode(text).turn]
         add("judge", number, text, format="judge", answer=answer,
-            question=f"Can {mover} win with one move?")
+            question=game.judgements["win_in_1"].format(side=mover))
     cells = [cell.id for cell in game.board().cells]
     for number, text in enumerate(texts[:COUNTS["locate"]], 1):
         add("locate", number, text, format="locate", target=draws.choice(cells))

@@ -1,0 +1,26 @@
+# Forks and pins, easy and hard: four cells that differ in theme and in rating, and are alike
+# in who is to move, in how long the solution is, and in how full the board is.
+
+[design]
+env = "Chess-v0"
+bank = "core"
+seed = 1
+per_cell = 12             # trials in each cell, in the two runs together
+runs = 2
+longest_streak = 3        # at most three trials of one cell in a row
+controls = 4              # locate trials a run: the presses of a move, and no chess
+
+[filter]
+moves = 2                 # the participant plays two moves
+
+[[factor]]
+name = "theme"
+levels = { fork = { themes = "fork" }, pin = { themes = "pin" } }
+
+[[factor]]
+name = "difficulty"
+levels = { easy = { rating = { min = 900, max = 1300 } }, hard = { rating = { min = 1500, max = 1900 } } }
+
+[match]
+same = ["white"]                          # as many positions with white to move in every cell
+close = { pieces = 0.2, legal = 0.2 }     # pieces on the board, and legal moves

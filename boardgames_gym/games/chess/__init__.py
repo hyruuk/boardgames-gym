@@ -72,6 +72,8 @@ class Chess(Game):
     max_plies = 12_000
     menu = {"draws": ("automatic", "strict")}
     bots = {"mcts": _mcts}
+    judgements = {"mate_in_1": "Can {side} give checkmate with one move?",
+                  "check": "Is {side} in check?"}
 
     def __init__(self, fen: str | None = None, chess960_index: int | None = None,
                  draws: str = "automatic") -> None:
@@ -171,6 +173,22 @@ class Chess(Game):
         return sum(worth * (len(state.board.pieces(piece, colour))
                             - len(state.board.pieces(piece, not colour)))
                    for piece, worth in _WORTH.items())
+
+    def judge(self, state: State, judgement: str) -> bool:
+        board = state.board
+        if judgement == "check":
+            return board.is_check()
+        if judgement != "mate_in_1":
+            return super().judge(state, judgement)
+        trial = board.copy(stack=False)
+        for move in board.legal_moves:
+            if board.gives_check(move):
+                trial.push(move)
+                mate = trial.is_checkmate()
+                trial.pop()
+                if mate:
+                    return True
+        return False
 
     def features(self, state: State) -> dict[str, int | float]:
         """What a trial design may match positions on: the pieces on the board, the legal

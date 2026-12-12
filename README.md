@@ -45,7 +45,9 @@ Early. What is here now:
 
 Each env plays whole games against a bot, or attempts at problems, one an episode: a position, something to answer (a move, one of a few candidate moves, yes or no), a time limit. [docs/problems.md](docs/problems.md) is the reference.
 
-Go and checkers come next, with a bank of problems for Go, the tools to build controlled trials from the banks, and engines as stronger opponents.
+For an experiment, `boardgames-problems design` takes trials from a bank: so many in each cell of a design, the cells alike in what the experiment does not vary, none that the participant has had before, dealt to runs. [docs/trials.md](docs/trials.md) shows how.
+
+Go and checkers come next, with a bank of problems for Go, and engines as stronger opponents.
 
 ## Use it from Python
 

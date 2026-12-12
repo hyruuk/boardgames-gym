@@ -78,7 +78,20 @@ class Lenient(KInARow):
         return super().apply(state, move)
 
 
-for _env_id, _game in (("BrokenSet-v0", "brokenset"), ("BrokenText-v0", "brokentext"),
+@register_game
+class Counting(KInARow):
+    """Asked a question with a yes or a no, it answers with a number."""
+
+    name = "brokenjudge"
+
+    def judge(self, state, judgement):
+        if judgement not in self.judgements:
+            return super().judge(state, judgement)
+        return len(self.legal_moves(state))
+
+
+for _env_id, _game in (("BrokenJudge-v0", "brokenjudge"),
+                       ("BrokenSet-v0", "brokenset"), ("BrokenText-v0", "brokentext"),
                        ("BrokenPicks-v0", "brokenpicks"), ("BrokenCursor-v0", "brokencursor"),
                        ("BrokenLength-v0", "brokenlength"), ("BrokenPieces-v0", "brokenpieces"),
                        ("BrokenApply-v0", "brokenapply")):

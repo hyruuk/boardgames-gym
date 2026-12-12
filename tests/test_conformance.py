@@ -22,6 +22,7 @@ def test_a_game_conforms(check, env_id):
     ("BrokenLength-v0", conformance.check_playouts, "still going after 3 moves"),
     ("BrokenPieces-v0", conformance.check_board, "piece 'X'"),
     ("BrokenApply-v0", conformance.check_playouts, r"apply\(\) played 'no such move'"),
+    ("BrokenJudge-v0", conformance.check_judgements, "neither True nor False"),
 ])
 def test_a_broken_game_is_told_what_it_breaks(env_id, check, message):
     with pytest.raises(AssertionError, match=message):

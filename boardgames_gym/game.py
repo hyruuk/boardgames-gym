@@ -200,10 +200,10 @@ class Game(abc.ABC):
     menu: ClassVar[Mapping[str, tuple[Any, ...]]] = {}
     #: The game's own bots, by name: each is called with the game and returns a bot.
     bots: ClassVar[Mapping[str, Callable[..., Any]]] = {}
-    #: Questions about a position with an exact yes or no, by name, for judgement problems.
-    judgements: ClassVar[Mapping[str, Callable[..., bool]]] = {}
-    #: Ways to make a problem look new and stay the same problem, by name: mirror, colour swap.
-    transforms: ClassVar[Mapping[str, Callable[..., Any]]] = {}
+    #: Questions about a state that the rules answer with yes or no, by name: the words
+    #: asked, with ``{side}`` where the name of the player to move goes. :meth:`judge`
+    #: answers them, and a trial design asks them of the positions of a bank.
+    judgements: ClassVar[Mapping[str, str]] = {}
 
     # ---- rules -------------------------------------------------------------------------
 
@@ -355,6 +355,14 @@ class Game(abc.ABC):
     def features(self, state: State) -> dict[str, float | int | str]:
         """What a trial design may match problems on: counts of pieces, of legal moves."""
         return {}
+
+    def judge(self, state: State, judgement: str) -> bool:
+        """The answer to one of :attr:`judgements` in ``state``, by the rules alone.
+
+        :raises ValueError: ``judgement`` is none of the game's.
+        """
+        raise ValueError(f"{self.name} has no judgement {judgement!r}: "
+                         f"{sorted(self.judgements)}")
 
 
 def changed_cells(game: Game, state: State, move: str) -> tuple[str, ...]:

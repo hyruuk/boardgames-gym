@@ -2,7 +2,7 @@
 
 A **problem** is a position and what counts as solving it. A **pack** is an ordered list of problems, one file. An **attempt** is one play of a problem, and one episode of the env.
 
-Problems are for experiments as much as for practice: each attempt has the same course, counted in ticks, and a pack fixes which positions are shown and in what order. The same file is played by a person, by an agent, and by a program that decides what comes next.
+Problems are for experiments as much as for practice: each attempt has the same course, counted in ticks, and a pack fixes which positions are shown and in what order. The same file is played by a person, by an agent, and by a program that decides what comes next. [trials.md](trials.md) shows how the packs of an experiment are made from a bank: cells that differ in what is studied and are alike in the rest.
 
 ## The four formats
 
@@ -150,6 +150,7 @@ boardgames-problems show ConnectFour-v0 connectfour   # a pack's header and what
 boardgames-problems show ConnectFour-v0 connectfour win-001
 boardgames-problems check ConnectFour-v0              # prove every problem of its packs
 boardgames-problems check TicTacToe-v0 my-pack.toml   # or of a pack of your own
+boardgames-problems design my-design.toml             # packs of trials by design: trials.md
 ```
 
 `check` plays every problem three ways: its solution has to pass it, doing nothing has to fail it, and a wrong answer has to fail it. `uv run boardgames-check <game> -k problems` does the same for 60 problems spread over each of a game's packs.

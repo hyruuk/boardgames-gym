@@ -241,6 +241,39 @@ def check_decode(env_id: str) -> None:
             raise AssertionError(f"decode({text!r}) raised {error!r}, not a ValueError") from None
 
 
+def check_judgements(env_id: str) -> None:
+    """Each question the game answers by its rules has its words, and its answer is yes or
+    no, the same each time, wherever a player is to move; a question the game does not have
+    is refused."""
+    game = _game(env_id)
+    for name, words in game.judgements.items():
+        try:
+            asked = words.format(side=game.player_names[0])
+        except (AttributeError, IndexError, KeyError, ValueError):
+            asked = ""
+        assert asked.strip(), (
+            f"judgement {name!r}: its words are {words!r}; a question, with {{side}} at most")
+    try:
+        answer = game.judge(game.initial(), "no such judgement")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError(f"judge() answers {answer!r} to 'no such judgement'")
+    for game, state, move in _playouts(env_id):
+        if move is None or game.to_move(state) == CHANCE:
+            continue
+        text = game.encode(state)
+        for name in game.judgements:
+            answer = game.judge(state, name)
+            assert isinstance(answer, bool), (
+                f"in {text!r}: judge({name!r}) is {answer!r}, neither True nor False")
+            assert game.judge(game.decode(text), name) is answer, (
+                f"in {text!r}: judge({name!r}) has another answer for the state read back "
+                f"from its text")
+        assert game.encode(state) == text, (
+            f"{text!r} became {game.encode(state)!r}: judge() changed the state it was given")
+
+
 def check_bots(env_id: str) -> None:
     """Each bot the game can be played against answers a legal move, the same for the same
     state and seed."""
@@ -487,6 +520,7 @@ def check_other_process(env_id: str) -> None:
 
 #: Every check, in the order they are run: the game alone first, then the game in the env.
 CHECKS: tuple[Callable[[str], None], ...] = (
-    check_rules, check_board, check_cursor, check_playouts, check_decode, check_bots,
+    check_rules, check_board, check_cursor, check_playouts, check_decode, check_judgements,
+    check_bots,
     check_gymnasium, check_mashing, check_buttons_play_every_move, check_savestate,
     check_scene, check_problems, check_other_process)

@@ -44,6 +44,7 @@ import chess
 
 from boardgames_gym.core.rng import Draws, mix
 from boardgames_gym.game import make_game
+from boardgames_gym.problems.derive import as_control, as_judgement, asked_in
 from boardgames_gym.problems.files import save
 from boardgames_gym.problems.model import Candidate, Problem, check
 
@@ -163,14 +164,6 @@ def problem_of(game, row: dict[str, str], cell: tuple[str, int]) -> Problem | No
     return made
 
 
-def _position(game, problem: Problem):
-    """The state a problem's participant answers in: after its setup."""
-    state = game.decode(problem.position)
-    for move in problem.setup:
-        state = game.apply(state, move)
-    return state
-
-
 def _mates(game, state) -> list[str]:
     """The moves that give checkmate at once."""
     return [move for move in game.legal_moves(state)
@@ -188,7 +181,7 @@ def as_choice(game, problem: Problem) -> Problem | None:
     first, then captures, since those are the ones that tempt; None when the position has
     several mates or fewer than three other moves. ``checks_offered`` is added to what a
     design may match on: how many of the four moves give check."""
-    state = _position(game, problem)
+    state = asked_in(game, problem)
     mates = _mates(game, state)
     others = [move for move in game.legal_moves(state) if move not in mates]
     if len(mates) != 1 or len(others) < 3:
@@ -210,17 +203,6 @@ def as_choice(game, problem: Problem) -> Problem | None:
         candidates=tuple(draws.shuffled(offered)), prompt=f"{side}: which move is checkmate?",
         base_id=problem.base_id, difficulty=problem.difficulty,
         covariates={**problem.covariates, "checks_offered": checks}, labels=problem.labels)
-
-
-def as_judgement(game, problem: Problem) -> Problem:
-    """"Can the side to move give checkmate with one move?", asked of a problem's position."""
-    state = _position(game, problem)
-    side = game.player_names[game.to_move(state)]
-    return Problem(
-        f"{problem.id}-judge", problem.position, format="judge", setup=problem.setup,
-        question=f"Can {side} give checkmate with one move?",
-        answer=bool(_mates(game, state)), base_id=problem.base_id,
-        difficulty=problem.difficulty, covariates=problem.covariates, labels=problem.labels)
 
 
 def _in_turn(lists: list[list[Problem]]) -> list[Problem]:
@@ -245,15 +227,17 @@ def packs(source: Path) -> dict[str, list[Problem]]:
     choices = [as_choice(game, problem)
                for problem in _in_turn([band[1::3] for band in mates])[:450]]
     choices = [problem for problem in choices if problem is not None]
-    yes = [as_judgement(game, problem)
-           for problem in _in_turn([band[2::3] for band in mates])[:300]]
+    def judged(problem: Problem) -> Problem:
+        return as_judgement(game, problem, "mate_in_1", f"{problem.id}-judge")
+
+    yes = [judged(problem) for problem in _in_turn([band[2::3] for band in mates])[:300]]
     # Positions where it cannot: mates in two, which look like mates in one, and tactics of
     # the themes that are no mate, a pair of each kind in turn.
     near = _in_turn([spare[cell] for cell in spare if cell[0] == "mateIn2"])[:400]
     far = _in_turn([spare[cell] for cell in spare
                     if not cell[0].startswith(("mate", "back"))])[:400]
-    cannot = [[asked for asked in (as_judgement(game, problem) for problem in kind)
-               if asked.answer is False] for kind in (near, far)]
+    cannot = [[asked for asked in map(judged, kind) if asked.answer is False]
+              for kind in (near, far)]
     pairs = []
     for asked in yes:
         # One with as many pieces on the board, give or take two.
@@ -269,10 +253,7 @@ def packs(source: Path) -> dict[str, list[Problem]]:
         tactics[f"tactics-{name}"] = _in_turn(
             [spare[cell] for cell in spare if low <= cell[1] < high])[:300]
     squares = [chess.square_name(square) for square in chess.SQUARES]
-    cursor = [Problem(f"{problem.id}-locate", problem.position, format="locate",
-                      setup=problem.setup,
-                      target=_draws(f"{problem.id}-locate").choice(squares),
-                      base_id=problem.base_id, covariates=problem.covariates)
+    cursor = [as_control(problem, _draws(f"{problem.id}-locate").choice(squares))
               for problem in tactics["tactics-medium"][:100]]
     return {"core": core, "mate-in-1": to_play[:300], "mate-in-1-choice": choices[:300],
             "mate-in-1-judge": _draws("mate-in-1-judge").shuffled(pairs), **tactics,

@@ -39,6 +39,7 @@ class KInARow(Game):
     name = "kinarow"
     player_names = ("black", "white")
     piece_codes = {"X": "disc:black", "O": "disc:white"}
+    judgements = {"win_in_1": "Can {side} win with one move?"}
     menu = {"rows": (3, 4, 5, 6, 7, 8, 9, 11, 13, 15, 19),
             "cols": (3, 4, 5, 6, 7, 8, 9, 11, 13, 15, 19), "k": (3, 4, 5, 6),
             "gravity": (False, True)}
@@ -137,6 +138,15 @@ class KInARow(Game):
     def pieces(self, state: State) -> dict[str, str]:
         return {self._cell(row, col): disc for row, line in enumerate(state.grid)
                 for col, disc in enumerate(line) if disc != "."}
+
+    def judge(self, state: State, judgement: str) -> bool:
+        if judgement != "win_in_1":
+            return super().judge(state, judgement)
+        for move in self.legal_moves(state):
+            result = self.result(self.apply(state, move))
+            if result is not None and result.winner == state.turn:
+                return True
+        return False
 
     def evaluate(self, state: State, player: int) -> float:
         """The stretches of ``k`` cells that only one side has discs in, each worth ten

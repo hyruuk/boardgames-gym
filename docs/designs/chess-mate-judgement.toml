@@ -1,0 +1,24 @@
+# "Can the side to move give checkmate with one move?" Yes on mates in one, no on mates in
+# two, which look like them: the two cells are alike in the pieces on the board, in the
+# legal moves, in the material, and in who is to move.
+
+[design]
+env = "Chess-v0"
+bank = "core"
+seed = 1
+judge = "mate_in_1"       # ask the question of each position, in place of its moves
+per_cell = 20
+runs = 2
+longest_streak = 3
+
+[filter]
+theme = ["mateIn1", "mateIn2"]
+rating = { min = 800, max = 1600 }
+
+[[factor]]
+name = "answer"
+levels = { yes = { answer = true }, no = { answer = false } }
+
+[match]
+same = ["white"]
+close = { pieces = 0.15, legal = 0.15, material = 0.15 }

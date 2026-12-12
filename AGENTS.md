@@ -12,7 +12,7 @@ These rules hold for people and for coding agents. To add a game, follow [docs/a
 | `boardgames_gym/core/` | The buttons, the picks and the cursor, the draws |
 | `boardgames_gym/render/` | Where things are in a frame, what a frame shows, how it is drawn |
 | `boardgames_gym/bots/` | The bots and their specs |
-| `boardgames_gym/problems/` | Problems, packs and their files, which problem an episode plays, programs |
+| `boardgames_gym/problems/` | Problems, packs and their files, which problem an episode plays, programs, trials by design |
 | `boardgames_gym/testing/` | The conformance suite and the `boardgames-check` command |
 | `boardgames_gym/wrappers.py` | `MoveActions`, for agents that think in moves |
 | `boardgames_gym/play/` | `boardgames-play`: the start menu as data, the settings kept, the window |
