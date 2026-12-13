@@ -11,7 +11,7 @@ PACKAGE = Path(boardgames_gym.__file__).parent
 def test_no_module_outside_games_imports_a_game():
     shipped = {path.name for path in (PACKAGE / "games").iterdir()
                if path.is_dir() and not path.name.startswith("_")}
-    assert "kinarow" in shipped
+    assert shipped == {"chess", "go"}
     offenders = []
     for path in sorted(PACKAGE.rglob("*.py")):
         if "games" in path.relative_to(PACKAGE).parts:

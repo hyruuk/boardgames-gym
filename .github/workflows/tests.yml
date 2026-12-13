@@ -35,4 +35,4 @@ jobs:
           uvx --from . boardgames-problems list
           uvx --from . boardgames-problems design docs/designs/chess-fork-pin.toml
       - name: The play command installs, starts, and plays some ticks with no screen
-        run: uvx --from . boardgames-play --experiment --game TicTacToe-v0 --ticks 30
+        run: uvx --from . boardgames-play --experiment --game CaptureGo5x5-v0 --ticks 30

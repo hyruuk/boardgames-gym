@@ -9,24 +9,29 @@ from boardgames_gym.game import (Board, Cell, Choice, Game, Tile, Zone, envs, ga
 
 
 def test_the_shipped_games_and_the_toys_are_registered():
-    assert {"kinarow", "toydice", "toypicks"} <= set(games())
-    assert envs()["ConnectFour-v0"] == ("kinarow", {"rows": 6, "cols": 7, "k": 4,
-                                                    "gravity": True})
+    assert {"chess", "go", "toydice", "toypicks", "toydrop"} <= set(games())
+    assert envs()["CaptureGo-v0"] == ("go", {"size": 7, "capture_win": 1})
+    # The package ships chess and Go, and nothing else.
+    shipped = {game for game, _ in envs().values()} - {
+        "toydice", "toypicks", "toydrop"} - {game for game in games() if game.startswith("broken")}
+    assert shipped == {"chess", "go"}
 
 
 def test_an_env_id_makes_its_game_with_its_rules_through_gymnasium():
-    env = gymnasium.make("FourInARow-v0")
-    assert env.unwrapped.game.describe() == {"rows": 4, "cols": 9, "k": 4, "gravity": False}
+    env = gymnasium.make("CaptureGo5x5-v0")
+    assert env.unwrapped.game.describe() == {"size": 5, "komi": 7.5, "capture_win": 1,
+                                             "move_limit": 75, "remove_dead": True}
     # An argument given to make comes over the env id's own.
-    env = gymnasium.make("TicTacToe-v0", rows=4, cols=4)
-    assert env.unwrapped.game.describe()["rows"] == 4
+    env = gymnasium.make("CaptureGo5x5-v0", size=6, capture_win=3)
+    assert env.unwrapped.game.describe()["size"] == 6
+    assert env.unwrapped.game.describe()["capture_win"] == 3
 
 
 def test_an_unknown_game_or_rule_is_refused():
     with pytest.raises(ValueError, match="no game 'chekers'"):
         make_game("chekers")
-    with pytest.raises(ValueError, match="kinarow.*unexpected keyword"):
-        make_game("kinarow", size=3)
+    with pytest.raises(ValueError, match="go.*unexpected keyword"):
+        make_game("go", rows=3)
 
 
 def test_a_game_without_a_name_or_pieces_is_not_registered():
@@ -49,16 +54,16 @@ def test_a_game_without_a_name_or_pieces_is_not_registered():
 
 def test_two_games_cannot_share_a_name_nor_two_envs_an_id():
     class Usurper(Game):
-        name = "kinarow"
+        name = "go"
         piece_codes = {"x": "disc:black"}
 
     with pytest.raises(ValueError, match="already"):
         register_game(Usurper)
     with pytest.raises(ValueError, match="already"):
-        register_env("TicTacToe-v0", "kinarow", rows=5, cols=5)
+        register_env("CaptureGo-v0", "go", size=5, capture_win=3)
     with pytest.raises(ValueError, match="no game"):
         register_env("Nothing-v0", "nothing")
-    register_env("TicTacToe-v0", "kinarow", rows=3, cols=3, k=3)    # the same again: fine
+    register_env("CaptureGo-v0", "go", size=7, capture_win=1)       # the same again: fine
 
 
 def test_a_board_checks_its_ids_zones_edges_and_style():
@@ -81,4 +86,4 @@ def test_a_full_grid_is_observed_as_rows_and_columns_anything_else_as_a_list():
     assert grid_shape(grid) == (2, 3)
     holed = Board(tuple(Cell(f"{x}{y}", x, y) for y in range(2) for x in range(3))[:-1])
     assert grid_shape(holed) == (5,)
-    assert make_game("kinarow", rows=4, cols=9, k=4).observation_space().shape == (2, 4, 9)
+    assert make_game("toydrop", cols=9, rows=4).observation_space().shape == (2, 4, 9)

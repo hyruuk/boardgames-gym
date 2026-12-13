@@ -20,7 +20,7 @@ DOCS = Path(__file__).parent.parent / "docs" / "designs"
 
 
 def bank(folder, count: int = 240):
-    """A bank of tic-tac-toe ``locate`` problems with made-up numbers: ``group`` a or b,
+    """A bank of ``locate`` problems of a toy game with made-up numbers: ``group`` a or b,
     ``side`` 0 or 1 (three in four of a's are 0, one in four of b's), ``size`` larger in a
     than in b on average, ``kinds`` a list."""
     problems = []
@@ -29,19 +29,19 @@ def bank(folder, count: int = 240):
         side = int(number % 8 >= 6) if group == "a" else int(number % 8 >= 2)
         size = number % 10 + (6 if group == "a" else 0)
         problems.append(Problem(
-            f"p{number:03d}", ".../.../... X", format="locate", target="b2",
+            f"p{number:03d}", "-,-,- X", format="locate", target="b2",
             difficulty={"rating": 1000 + 5 * number},
             covariates={"side": side, "size": size},
             labels={"group": group, "kinds": ["even" if number % 4 < 2 else "odd", group]}))
     path = folder / "bank.jsonl"
-    save(path, problems, {"title": "made up", "game": "kinarow", "licence": "CC0-1.0",
-                          "rules": {"rows": 3, "cols": 3, "k": 3, "gravity": False}})
+    save(path, problems, {"title": "made up", "game": "toydrop", "licence": "CC0-1.0",
+                          "rules": {"cols": 3, "rows": 3}})
     return path
 
 
 def table(**changes) -> dict:
     """A design on the made-up bank, with ``changes`` laid over its tables."""
-    made = {"design": {"env": "TicTacToe-v0", "bank": "bank.jsonl", "seed": 1, "per_cell": 12,
+    made = {"design": {"env": "ToyDrop-v0", "bank": "bank.jsonl", "seed": 1, "per_cell": 12,
                        "runs": 2},
             "factor": [{"name": "group", "levels": {"a": {"group": "a"}, "b": {"group": "b"}}}]}
     for key, change in changes.items():
@@ -67,7 +67,7 @@ def test_a_design_file_is_read_with_its_name_its_folder_and_its_hash():
     assert read.folder == DOCS and len(read.sha256) == 64
     assert read.cells() == [("fork", "easy"), ("fork", "hard"), ("pin", "easy"), ("pin", "hard")]
     assert read.same == ("white",) and read.close == {"pieces": 0.2, "legal": 0.2}
-    assert design.design_from({"design": {"env": "TicTacToe-v0", "bank": "tictactoe",
+    assert design.design_from({"design": {"env": "Go-v0", "bank": "core-9x9",
                                           "per_cell": 3}}).cells() == [()]
 
 
@@ -81,8 +81,8 @@ def test_a_design_file_is_read_with_its_name_its_folder_and_its_hash():
     ({"design": {"longest_streak": 0}}, "longest_streak 0"),
     ({"design": {"controls": True}}, "controls True"),
     ({"design": {"trials": 4}}, r"\[design\] has .* not \['trials'\]"),
-    ({"design": {"judge": "mate_in_1"}}, "judge 'mate_in_1' is no judgement of kinarow's"),
-    ({"design": {"rules": {"rows": 1}}}, "rules {'rows': 1}"),
+    ({"design": {"judge": "mate_in_1"}}, "judge 'mate_in_1' is no judgement of toydrop's"),
+    ({"design": {"rules": {"rows": 0}}}, "rules {'rows': 0}"),
     ({"filters": {}}, r"its tables are .* not \['filters'\]"),
     ({"filter": {"size": {"between": 3}}}, r"\[filter\]: size = {'between': 3} is not a value"),
     ({"filter": {"size": []}}, "size = \\[\\] is not a value"),
@@ -117,7 +117,7 @@ def test_a_design_needs_its_env_its_bank_and_its_trials_a_cell(tmp_path):
 
 
 def test_a_condition_is_a_value_one_of_several_or_a_range_and_a_list_fits_by_one_item():
-    problem = Problem("x", ".../.../... X", format="judge", question="?", answer=True,
+    problem = Problem("x", "-,-,- X", format="judge", question="?", answer=True,
                       difficulty={"rating": 1200}, covariates={"side": 1},
                       labels={"kinds": ["fork", "short"], "theme": "fork"})
     for conditions, fit in (
@@ -130,7 +130,7 @@ def test_a_condition_is_a_value_one_of_several_or_a_range_and_a_list_fits_by_one
             ({"nothing": 1}, False), ({"side": 1, "rating": {"min": 2000}}, False), ({}, True)):
         assert design.fits(problem, conditions) is fit, conditions
     assert design.value(problem, "base_id") == "x" and design.value(problem, "nothing") is None
-    twice = Problem("y", ".../.../... X", format="locate", target="a1",
+    twice = Problem("y", "-,-,- X", format="locate", target="a1",
                     covariates={"side": 1}, labels={"side": "left"})
     with pytest.raises(ValueError, match="has 'side' in two of"):
         design.value(twice, "side")
@@ -146,7 +146,7 @@ def test_each_run_has_its_share_of_each_cell_and_no_problem_comes_twice(tmp_path
     for run, pack in enumerate(result.packs, 1):
         assert Counter(problem.labels["cell"] for problem in pack.problems) == {"a": 5, "b": 5}
         assert pack.header["design"]["run"] == run and pack.header["design"]["runs"] == 4
-        assert pack.header["game"] == "kinarow" and pack.header["licence"] == "CC0-1.0"
+        assert pack.header["game"] == "toydrop" and pack.header["licence"] == "CC0-1.0"
         assert pack.header["design"]["bank_sha256"] == load(tmp_path / "bank.jsonl").sha256
         assert pack.header["title"] == f"made: run {run} of 4"
     every = trials(result)
@@ -261,7 +261,7 @@ def test_a_position_that_the_bank_holds_in_two_forms_comes_once(tmp_path):
                      base_id=problem.id, difficulty=problem.difficulty,
                      covariates=problem.covariates, labels=problem.labels)
              for problem in whole[:100]]
-    save(tmp_path / "bank.jsonl", [*whole, *again], {"game": "kinarow"})
+    save(tmp_path / "bank.jsonl", [*whole, *again], {"game": "toydrop"})
     result = built(tmp_path, design={"per_cell": 100})
     assert result.counts["the same position again"] == 100
     assert result.counts["fit a cell"] == 240
@@ -332,19 +332,18 @@ def test_in_a_run_each_button_is_the_right_one_as_often_in_every_cell():
 
 
 def test_the_packs_are_written_with_their_report_and_every_trial_is_proved(tmp_path):
-    result = design.build(design.read(DOCS / "connectfour-win-block.toml"))
+    result = design.build(design.read(DOCS / "go-capture-depth.toml"))
     written = design.write(result, tmp_path / "out")
     assert [path.name for path in written] == [
-        "connectfour-win-block-run-1.jsonl", "connectfour-win-block-run-2.jsonl",
-        "connectfour-win-block.md"]
+        "go-capture-depth-run-1.jsonl", "go-capture-depth-run-2.jsonl", "go-capture-depth.md"]
     for path, pack in zip(written, result.packs):
         assert load(path).problems == pack.problems
-        assert prove("ConnectFour-v0", str(path), every=True) == 12
+        assert prove("CaptureGo-v0", str(path), every=True) == 20
     report = written[-1].read_text(encoding="utf-8")
-    assert report == result.report() and report.startswith("# connectfour-win-block\n")
-    for words in ("2 runs of 12 trials for `ConnectFour-v0`: 2 cells of 12 trials.",
-                  "| win | 24 | 12 |", "- discs: 0.", "(0.3 allowed)",
-                  "| 1 | `connectfour-win-block-run-1` | 12 |"):
+    assert report == result.report() and report.startswith("# go-capture-depth\n")
+    for words in ("2 runs of 20 trials for `CaptureGo-v0`: 2 cells of 16 trials, and 4 "
+                  "controls a run.", "| one | 200 | 16 |", "- stones: 0.", "(0.2 allowed)",
+                  "| 1 | `go-capture-depth-run-1` | 20 |"):
         assert words in report, words
 
 
@@ -353,7 +352,6 @@ def test_the_packs_are_written_with_their_report_and_every_trial_is_proved(tmp_p
 PINNED = {
     "chess-fork-pin": "289b67447a775a4d4ceb0e2718332c3be6587746bcc758202c5f573cb09e6adf",
     "chess-mate-judgement": "08ac4068115c67496bad4cb5b93a571b6b342a0daef459a7f8c74f0e6225df35",
-    "connectfour-win-block": "736fccc031b6b9330cb2b89356f9cadefa4492059e2e29df7a9b861df97255f2",
     "go-capture-depth": "cafd054c4ee4073c1c3eeffc020db7547e3c03134934b8c3714d30ac413628d3",
 }
 
@@ -391,25 +389,26 @@ def run(capsys, *arguments: str) -> tuple[int, str]:
 
 def test_the_command_shows_the_report_and_writes_only_when_told_where(tmp_path, capsys,
                                                                      monkeypatch):
-    spec = str(DOCS / "connectfour-win-block.toml")
+    spec = str(DOCS / "go-capture-depth.toml")
     code, out = run(capsys, "design", spec)
-    assert code == 0 and out.startswith("# connectfour-win-block\n")
+    assert code == 0 and out.startswith("# go-capture-depth\n")
     assert "Nothing is written: give --out FOLDER" in out and not list(tmp_path.iterdir())
     code, out = run(capsys, "design", spec, "--out", str(tmp_path / "ses-01"))
     assert code == 0 and out.count("written: ") == 3
-    first = load(tmp_path / "ses-01" / "connectfour-win-block-run-1.jsonl")
+    first = load(tmp_path / "ses-01" / "go-capture-depth-run-1.jsonl")
     code, out = run(capsys, "design", spec, "--seed", "5", "--out", str(tmp_path / "other"))
-    other = load(tmp_path / "other" / "connectfour-win-block-run-1.jsonl")
+    other = load(tmp_path / "other" / "go-capture-depth-run-1.jsonl")
     assert other.header["design"]["seed"] == 5 and other.problems != first.problems
     monkeypatch.chdir(tmp_path)                          # a pattern starts from here
-    with pytest.raises(SystemExit, match=r"fewer problems that fit: {'win': \d+, 'block': \d+}"):
-        main(["design", spec, "--exclude", "ses-01/*.jsonl", "other/*.jsonl"])
+    code, out = run(capsys, "design", spec, "--exclude", "ses-01/*.jsonl", "other/*.jsonl")
+    # Two sessions of 40 trials, of which 9 were in both: 71 positions are left out.
+    assert code == 0 and "- had before: 71, in 4 files" in out and "- fit a cell: 279" in out
 
 
 def test_the_command_stops_with_why_a_design_cannot_be_read_or_met(tmp_path):
     with pytest.raises(SystemExit, match="design file .*: No such file"):
         main(["design", str(tmp_path / "missing.toml")])
-    (tmp_path / "wrong.toml").write_text('[design]\nenv = "TicTacToe-v0"\nbank = "nope"\n'
+    (tmp_path / "wrong.toml").write_text('[design]\nenv = "Go-v0"\nbank = "nope"\n'
                                          'per_cell = 2\n')
-    with pytest.raises(SystemExit, match="neither a pack of kinarow's"):
+    with pytest.raises(SystemExit, match="neither a pack of go's"):
         main(["design", str(tmp_path / "wrong.toml")])

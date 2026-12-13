@@ -30,7 +30,7 @@ def test_a_broken_game_is_told_what_it_breaks(env_id, check, message):
 
 
 def test_env_ids_are_found_by_game_or_by_id_and_an_unknown_name_is_refused():
-    assert env_ids("kinarow") == ["ConnectFour-v0", "FourInARow-v0", "Gomoku-v0", "TicTacToe-v0"]
-    assert env_ids("Gomoku-v0", "kinarow")[0] == "Gomoku-v0"
+    assert env_ids("go") == ["CaptureGo-v0", "CaptureGo5x5-v0", "Go-v0"]
+    assert env_ids("Go-v0", "go")[0] == "Go-v0"
     with pytest.raises(ValueError, match="neither a registered game nor an env id"):
         env_ids("chess960")

@@ -5,7 +5,7 @@ description: Add a board game to boardgames-gym, or change one. Use when asked t
 
 # Add a game
 
-Read `AGENTS.md` (the eight rules) and `docs/add-a-game.md` (the steps and the table of which part of the interface serves which need). Read `boardgames_gym/games/kinarow/__init__.py` whole: it is the pattern. Read the docstrings of `boardgames_gym/game.py` for each member you write.
+Read `AGENTS.md` (the eight rules) and `docs/add-a-game.md` (the steps and the table of which part of the interface serves which need). Read `tests/toys.py` whole: its three toy games are the pattern of a small game. Read `boardgames_gym/games/go/__init__.py` for a full one. Read the docstrings of `boardgames_gym/game.py` for each member you write.
 
 ## Checklist
 

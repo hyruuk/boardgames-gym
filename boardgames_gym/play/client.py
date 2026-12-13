@@ -2,7 +2,7 @@
 
     boardgames-play                              the start menu
     boardgames-play --game Chess-v0              straight into a game, with the flags given
-    boardgames-play --game ConnectFour-v0 --problems connectfour
+    boardgames-play --game Chess-v0 --problems mate-in-1
     boardgames-play --list                       the games, their packs and the opponents
     boardgames-play --experiment --game ...      the flags alone: no menu, nothing kept
 
@@ -570,13 +570,16 @@ def _wait_for(moment: float) -> float:
 
 def listing() -> str:
     """The games, their packs, and the opponents, as lines to print."""
-    lines = []
+    lines, own = [], {}
     for env_id, (name, rules) in envs().items():
         game = make_game(name, **rules)
         packs = ", ".join(packs_for(game)) or "none"
         lines.append(f"{env_id:18} {name:10} packs: {packs}")
+        if game.bots:
+            own[name] = sorted(game.bots)
     lines.append("opponents: " + ", ".join(sorted(GENERIC_BOTS)) + " (alphabeta?depth=N, "
                  "mcts?playouts=N)")
+    lines += [f"  of {name}: {', '.join(bots)}" for name, bots in sorted(own.items())]
     return "\n".join(lines)
 
 

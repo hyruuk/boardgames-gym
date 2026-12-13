@@ -2,8 +2,8 @@
 
 A game is one folder under ``boardgames_gym/games/`` holding a :class:`Game`: its rules, its
 notation, its board and its pieces. The core (the env, the buttons, the pictures, the problems,
-the bots) knows no game: it asks a :class:`Game` and nothing else. ``games/kinarow`` is the
-smallest whole example, and ``docs/add-a-game.md`` the steps.
+the bots) knows no game: it asks a :class:`Game` and nothing else. ``games/go`` is a whole
+example, and ``docs/add-a-game.md`` the steps.
 
 A game's state is its own business: the core holds it, hands it back and never looks inside.
 What the core relies on (each is checked by ``boardgames_gym.testing``):

@@ -40,7 +40,7 @@ import gymnasium
 import boardgames_gym
 from boardgames_gym.wrappers import MoveActions
 
-env = MoveActions(gymnasium.make("ConnectFour-v0", problems="connectfour", response_seconds=10))
+env = MoveActions(gymnasium.make("CaptureGo5x5-v0", problems="capture-5x5", response_seconds=10))
 observation, info = env.reset(seed=0)             # seed 0: the pack's first problem
 terminated = False
 while not terminated:
@@ -73,34 +73,34 @@ A pack is a TOML file. Positions and moves are in the game's own notation.
 
 ```toml
 [pack]
-title = "Tic-tac-toe by hand"
-game = "kinarow"
-rules = { rows = 3, cols = 3, k = 3 }
+title = "Captures by hand"
+game = "go"
+rules = { size = 5 }
 licence = "CC0-1.0"
 
 [[problem]]
-id = "fork"
-position = "X../.O./..X X"
-line = ["c3", "b3", "c2"]            # black forks, white stops one line, black wins
+id = "chase"
+position = ".X.XX/..XO./O..../..O../..... X - 0 0 0 0"
+line = ["d3", "e4", "e3"]            # black leaves d4 one liberty, white runs, black takes both
 
 [[problem]]
 id = "which"
 format = "choice"
-position = "XX./OO./... X"
-candidates = [{ move = "a1" }, { move = "c3", correct = true }, { move = "c1" }]
+position = "...../O..../X..../OXX../O.... X - 0 0 0 0"
+candidates = [{ move = "b4" }, { move = "b1", correct = true }, { move = "e1" }]
 
 [[problem]]
-id = "can-win"
+id = "can-take"
 format = "judge"
-position = "XX./OO./... X"
-question = "Can black win with one move?"
+position = "XXO../O..../X..O./....X/..... O - 0 0 0 0"
+question = "Can white capture a stone with one move?"
 answer = true
 
 [[problem]]
 id = "reach"
 format = "locate"
-position = ".../.../... X"
-target = "c1"
+position = "...../...../...../...../..... X - 0 0 0 0"
+target = "e1"
 ```
 
 | Key | Format | Meaning |
@@ -122,14 +122,6 @@ Tools write packs as JSON lines (`.jsonl`, or `.jsonl.gz`): a first line `{"pack
 ## A game's own packs
 
 A game's packs are the files of the `packs` folder beside its code. Each is named by its file's name without the ending.
-
-| Pack | For | Problems |
-|---|---|---|
-| `tictactoe` | `TicTacToe-v0` | 108: one move wins, one move stops the other side (as `play` and as `choice`), "can the player to move win with one move?" in matched pairs, `locate` |
-| `fourinarow` | `FourInARow-v0` | The same, on the 4 by 9 board |
-| `connectfour` | `ConnectFour-v0` | The same, with gravity |
-
-Each answer is proved by the rules, and the files are what `python -m boardgames_gym.games.kinarow.problems` writes from its seed. They are this repository's own work, given to the public domain (CC0-1.0).
 
 Chess's packs come from [Lichess's puzzle database](https://database.lichess.org/#puzzles), which Lichess makes from its players' games, rates by how the people who try each puzzle do, and gives to the public domain (CC0):
 
@@ -161,10 +153,10 @@ A pack names its board's size and no other rule, and its positions start with no
 
 ```bash
 boardgames-problems list                              # every env's packs, with their counts
-boardgames-problems show ConnectFour-v0 connectfour   # a pack's header and what it holds
-boardgames-problems show ConnectFour-v0 connectfour win-001
-boardgames-problems check ConnectFour-v0              # prove every problem of its packs
-boardgames-problems check TicTacToe-v0 my-pack.toml   # or of a pack of your own
+boardgames-problems show CaptureGo-v0 capture-7x7     # a pack's header and what it holds
+boardgames-problems show CaptureGo-v0 capture-7x7 capture-1-001
+boardgames-problems check CaptureGo-v0                # prove every problem of its packs
+boardgames-problems check Go-v0 my-pack.toml          # or of a pack of your own
 boardgames-problems design my-design.toml             # packs of trials by design: trials.md
 ```
 

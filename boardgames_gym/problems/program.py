@@ -7,7 +7,7 @@ plays through any env made with the same pack:
 
 .. code-block:: python
 
-    env = MoveActions(gymnasium.make("TicTacToe-v0", problems="tictactoe"))
+    env = MoveActions(gymnasium.make("Chess-v0", problems="mate-in-1"))
     run = Run(Program(passes=2, attempts=5), env.unwrapped.pack)
     while not run.finished:
         observation, info = env.reset(seed=run.seed, options={"problem": run.current})

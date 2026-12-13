@@ -7,7 +7,7 @@ from boardgames_gym.testing.digest import make
 from boardgames_gym.wrappers import MoveActions
 
 
-@pytest.mark.parametrize("env_id", ["TicTacToe-v0", "ConnectFour-v0", "ToyPicks-v0",
+@pytest.mark.parametrize("env_id", ["CaptureGo5x5-v0", "ToyDrop-v0", "ToyPicks-v0",
                                     "ToyDice-v0"])
 def test_whole_games_are_played_move_by_move(env_id):
     env = MoveActions(make(env_id, side="random", fixation_seconds=0.1, reply_seconds=0.05,
@@ -28,7 +28,7 @@ def test_whole_games_are_played_move_by_move(env_id):
 
 
 def test_a_move_that_is_not_legal_is_refused():
-    env = MoveActions(make("TicTacToe-v0"))
+    env = MoveActions(make("Go-v0", size=3))
     env.reset(seed=0)
     with pytest.raises(ValueError, match="not a move"):
         env.step("z9")

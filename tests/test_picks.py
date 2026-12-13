@@ -10,7 +10,7 @@ from helpers import IDLE, press, started, wait_for
 
 
 def test_the_cursor_starts_in_the_middle_and_moves_a_cell_a_press():
-    env = started("TicTacToe-v0")
+    env = started("Go-v0", size=3)
     assert env.sample()["cursor"] == "b2"
     assert press(env, "up")["cursor"] == "b3"
     assert press(env, "left")["cursor"] == "a3"
@@ -20,33 +20,36 @@ def test_the_cursor_starts_in_the_middle_and_moves_a_cell_a_press():
 
 
 def test_select_on_a_cell_that_is_a_move_plays_it():
-    env = started("TicTacToe-v0")
+    env = started("Go-v0", size=3)
     sample = press(env, "select")
     assert (sample["move"], sample["move_by"], sample["events"]) == ("b2", "participant", "move")
-    assert sample["position"] == ".../.X./... O" and sample["phase"] == "reply"
+    assert sample["position"] == ".../.X./... O - 0 0 0 1" and sample["phase"] == "reply"
     wait_for(env, "response")
     assert press(env, "select")["events"] == "illegal"     # b2 is taken
 
 
 def test_next_and_previous_go_through_what_can_be_picked_in_reading_order():
-    env = started("TicTacToe-v0")
+    env = started("Go-v0", size=3)
     press(env, "select")
     wait_for(env, "response")
     taken = {cell for cell, _ in env.game.pieces(env.game.decode(env.sample()["position"])).items()}
     free = [cell for cell in ("a3", "b3", "c3", "a2", "b2", "c2", "a1", "b1", "c1")
             if cell not in taken]
     visited = [press(env, "next")["cursor"] for _ in range(len(free))]
-    # From b2, which is taken, next goes to the first free cell, then on, round and round.
+    # From b2, which is taken, next goes to the first free point, then on; the tile under
+    # the board comes last, and then it goes round.
     assert visited == free
+    assert press(env, "next")["cursor"] == "pass"
     assert press(env, "next")["cursor"] == free[0]
+    assert press(env, "previous")["cursor"] == "pass"
     assert press(env, "previous")["cursor"] == free[-1]
 
 
 def test_on_a_zone_select_picks_the_column_from_any_of_its_cells():
-    env = started("ConnectFour-v0")
+    env = started("ToyDropWide-v0")
     press(env, "up")
     sample = press(env, "select")
-    assert sample["move"] == "d" and sample["position"].split("/")[-1] == "...X... O"
+    assert sample["move"] == "d" and sample["position"] == "-,-,-,X,-,-,- O"
     wait_for(env, "response")
     assert press(env, "next")["events"] == "cycle"
     assert env.sample()["cursor"][0] == "e"                # the next column, same row

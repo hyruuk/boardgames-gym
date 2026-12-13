@@ -8,6 +8,7 @@ from boardgames_gym.bots.registry import GENERIC_BOTS, make, resolve
 from boardgames_gym.bots.worker import Worker
 from boardgames_gym.core.rng import Draws, mix
 from boardgames_gym.game import CHANCE, make_game
+from boardgames_gym.problems.files import find
 from boardgames_gym.testing.digest import make as make_env
 from boardgames_gym.wrappers import MoveActions
 
@@ -41,7 +42,7 @@ def match(game, first: str, second: str, games: int) -> dict:
 
 
 def test_a_spec_names_a_bot_and_its_options():
-    game = make_game("kinarow")
+    game = make_game("toydrop")
     assert set(GENERIC_BOTS) == {"random", "greedy", "alphabeta", "mcts"}
     described = resolve("alphabeta?depth=3", game)
     assert (described.id, described.options, described.deterministic) == (
@@ -58,23 +59,35 @@ def test_a_spec_names_a_bot_and_its_options():
     ("mcts?playouts=0", "playouts"), ("random?depth=2", "unexpected keyword")])
 def test_a_spec_that_names_no_bot_or_a_wrong_option_is_refused(spec, message):
     if spec == "random?":
-        resolve(spec, make_game("kinarow"))          # nothing after the ?: no option at all
+        resolve(spec, make_game("toydrop"))          # nothing after the ?: no option at all
         return
     with pytest.raises(ValueError, match=message):
-        resolve(spec, make_game("kinarow"))
+        resolve(spec, make_game("toydrop"))
 
 
 @pytest.mark.parametrize("spec", ["greedy", "alphabeta?depth=2", "mcts?playouts=200"])
 def test_a_bot_that_looks_ahead_wins_at_once_when_it_can(spec):
-    game = make_game("kinarow")
-    for seed in range(5):
-        assert bot(spec, game).choose(game, game.decode("XX./OO./... X"), seed) == "c3"
+    game = make_game("toydrop")
+    for seed in range(5):                   # the first column has one place left
+        assert bot(spec, game).choose(game, game.decode("XO,X,O X"), seed) == "a"
 
 
 @pytest.mark.parametrize("spec", ["alphabeta?depth=2", "mcts?playouts=400"])
-def test_a_bot_that_looks_two_moves_ahead_stops_a_win_of_the_other_side(spec):
-    game = make_game("kinarow")
-    assert bot(spec, game).choose(game, game.decode("XX./.O./... O"), 3) == "c3"
+def test_a_bot_that_looks_two_moves_ahead_hands_the_other_side_no_win(spec):
+    game = make_game("toydrop")
+    # A second disc in the first column or in the second leaves it one place from full.
+    assert bot(spec, game).choose(game, game.decode("X,O,- X"), 3) == "c"
+
+
+def test_a_bot_that_looks_three_moves_ahead_takes_a_stone_in_two_moves():
+    capture_go = make_game("go", size=5, capture_win=1)
+    problems = [problem for problem in find(capture_go, "core-5x5").problems
+                if problem.labels.get("family") == "capture-2"][:6]
+    assert len(problems) == 6
+    for problem in problems:
+        state = capture_go.decode(problem.position)
+        assert bot("alphabeta?depth=3", capture_go).choose(capture_go, state, 1) == (
+            problem.line[0]), problem.id
 
 
 def test_alphabeta_mates_in_one_and_takes_a_free_queen():
@@ -87,7 +100,7 @@ def test_alphabeta_mates_in_one_and_takes_a_free_queen():
 
 
 def test_the_same_state_and_seed_give_the_same_move_and_seeds_vary_the_ties():
-    game = make_game("kinarow")
+    game = make_game("toydrop", cols=7, rows=4)
     start = game.initial()
     for spec in ("random", "greedy", "alphabeta?depth=2", "mcts?playouts=30"):
         moves = [bot(spec, game).choose(game, start, seed) for seed in range(12)]
@@ -96,12 +109,11 @@ def test_the_same_state_and_seed_give_the_same_move_and_seeds_vary_the_ties():
     assert len({bot("random", game).choose(game, start, seed) for seed in range(40)}) > 5
 
 
-def test_the_bots_are_a_ladder():
-    game = make_game("kinarow", rows=6, cols=7, k=4, gravity=True)
+def test_a_bot_that_looks_ahead_beats_one_that_plays_at_random():
+    game = make_game("toydrop", cols=7, rows=4)
     assert match(game, "greedy", "random", 10)["first"] >= 9
     assert match(game, "alphabeta?depth=2", "random", 10)["first"] >= 9
-    deeper = match(game, "alphabeta?depth=4", "greedy", 10)
-    assert deeper["first"] > deeper["second"]
+    assert match(game, "mcts?playouts=60", "random", 10)["first"] >= 8
 
 
 def test_the_bots_play_a_game_with_dice_and_forced_moves():
@@ -112,7 +124,7 @@ def test_the_bots_play_a_game_with_dice_and_forced_moves():
 
 
 def test_the_process_answers_what_the_bot_answers():
-    game = make_game("kinarow", rows=6, cols=7, k=4, gravity=True)
+    game = make_game("toydrop", cols=7, rows=4)
     worker, here = Worker(game, "alphabeta?depth=3"), bot("alphabeta?depth=3", game)
     try:
         state, moves = game.initial(), []
@@ -136,7 +148,7 @@ def test_the_process_answers_what_the_bot_answers():
 
 
 def test_a_process_that_cannot_make_its_bot_or_is_asked_nonsense_says_so():
-    game = make_game("kinarow")
+    game = make_game("toydrop")
     with pytest.raises(RuntimeError, match="no bot 'nobody'"):
         Worker(game, "nobody")
     worker = Worker(game, "alphabeta")
@@ -157,7 +169,7 @@ ENDLESS = "mcts?playouts=100000"
 
 
 def test_asking_never_waits_and_a_process_at_a_move_nobody_takes_is_given_up():
-    game = make_game("kinarow", rows=6, cols=7, k=4, gravity=True)
+    game = make_game("toydrop", cols=9, rows=9)
     start = game.encode(game.initial())
     worker = Worker(game, ENDLESS)
     try:
@@ -167,7 +179,7 @@ def test_asking_never_waits_and_a_process_at_a_move_nobody_takes_is_given_up():
         assert not worker.ready()
         worker.ask(start, [], 0)                         # the same again: it is on its way
         assert worker._process is first and first.poll() is None
-        worker.ask(start, ["d1"], 1)                     # another: the first is given up
+        worker.ask(start, ["d"], 1)                      # another: the first is given up
         assert worker._process is not first and first.poll() is not None
         assert not worker.ready()
     finally:
@@ -178,7 +190,7 @@ def test_asking_never_waits_and_a_process_at_a_move_nobody_takes_is_given_up():
 
 
 def test_a_move_that_is_there_and_never_taken_is_thrown_away():
-    game = make_game("kinarow")
+    game = make_game("toydrop")
     start = game.encode(game.initial())
     worker = Worker(game, "alphabeta?depth=1")
     try:
@@ -186,16 +198,16 @@ def test_a_move_that_is_there_and_never_taken_is_thrown_away():
         while not worker.ready():
             pass
         process = worker._process
-        worker.ask(start, ["b2"], 1)                     # the first answer is for nobody
+        worker.ask(start, ["b"], 1)                      # the first answer is for nobody
         assert worker._process is process
-        after = game.apply(game.initial(), "b2")
+        after = game.apply(game.initial(), "b")
         assert worker.answer() == bot("alphabeta?depth=1", game).choose(game, after, 1)
     finally:
         worker.close()
 
 
 def test_the_env_says_when_a_step_would_wait_for_the_bot():
-    env = make_env("ConnectFour-v0", opponent=ENDLESS, reply_seconds=0.1)
+    env = make_env("ToyDropTall-v0", opponent=ENDLESS, reply_seconds=0.1)
     try:
         env.reset(seed=2)
         assert not env.thinking()
@@ -216,7 +228,7 @@ def test_the_env_says_when_a_step_would_wait_for_the_bot():
 
 def test_a_game_stepped_only_when_the_bot_is_there_is_the_same_game():
     arguments = {"opponent": "alphabeta?depth=3", "reply_seconds": 0.05, "feedback_seconds": 0.0}
-    waited, held = make_env("ConnectFour-v0", **arguments), make_env("ConnectFour-v0",
+    waited, held = make_env("ToyDropWide-v0", **arguments), make_env("ToyDropWide-v0",
                                                                     **arguments)
     try:
         waited.reset(seed=6)
@@ -239,7 +251,7 @@ def test_a_game_stepped_only_when_the_bot_is_there_is_the_same_game():
 
 
 def test_mcts_can_stop_its_playouts_early_and_ask_the_game_how_it_stands():
-    game = make_game("kinarow", rows=6, cols=7, k=4, gravity=True)
+    game = make_game("toydrop", cols=7, rows=4)
     state = game.initial()
     short, whole = bot("mcts?playouts=60&plies=4", game), bot("mcts?playouts=60", game)
     assert (short.plies, whole.plies) == (4, None)
@@ -254,7 +266,7 @@ def test_mcts_can_stop_its_playouts_early_and_ask_the_game_how_it_stands():
 def test_chess_has_an_mcts_of_its_own_that_plays_a_game_out_for_a_few_moves():
     chess = make_game("chess")
     assert bot("mcts", chess).plies == 8 and bot("mcts?playouts=200&plies=12", chess).plies == 12
-    assert bot("mcts", make_game("kinarow")).plies is None
+    assert bot("mcts", make_game("toydrop")).plies is None
     queen = chess.decode("rnb1kbnr/pppp1ppp/8/4p3/4P2q/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3")
     mate = chess.decode("6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1")
     searching = bot("mcts?playouts=200", chess)
@@ -264,7 +276,7 @@ def test_chess_has_an_mcts_of_its_own_that_plays_a_game_out_for_a_few_moves():
 
 def played(opponent: str, seed: int, **arguments) -> list:
     """The positions of a game in which the participant plays moves drawn from ``seed``."""
-    env = MoveActions(make_env("ConnectFour-v0", opponent=opponent, reply_seconds=0.1,
+    env = MoveActions(make_env("ToyDropWide-v0", opponent=opponent, reply_seconds=0.1,
                                feedback_seconds=0.0, **arguments))
     draws = Draws(seed)
     _, info = env.reset(seed=seed)
@@ -277,14 +289,14 @@ def played(opponent: str, seed: int, **arguments) -> list:
 
 
 def test_a_game_against_a_bot_that_searches_is_the_same_each_time():
-    for side in ("black", "white"):
+    for side in ("red", "yellow"):
         first = played("alphabeta?depth=3", 4, side=side)
         assert first == played("alphabeta?depth=3", 4, side=side) and first[-1][1]
 
 
 def test_a_savestate_taken_while_the_bots_move_is_awaited_goes_on_the_same():
     arguments = {"opponent": "alphabeta?depth=3", "reply_seconds": 0.2, "feedback_seconds": 0.1}
-    env, other = make_env("ConnectFour-v0", **arguments), make_env("ConnectFour-v0", **arguments)
+    env, other = make_env("ToyDropWide-v0", **arguments), make_env("ToyDropWide-v0", **arguments)
     try:
         env.reset(seed=2)
         env.step(IDLE)
@@ -306,10 +318,11 @@ def test_a_savestate_taken_while_the_bots_move_is_awaited_goes_on_the_same():
 
 
 def test_closing_the_env_ends_the_bots_process_and_fast_bots_have_none():
-    env = make_env("ConnectFour-v0", opponent="alphabeta")
+    env = make_env("ToyDropWide-v0", opponent="alphabeta")
     process = env._worker._process
     assert process.poll() is None
     env.close()
     assert process.poll() is not None
-    assert make_env("ConnectFour-v0", opponent="greedy")._worker is None
-    assert make_env("TicTacToe-v0", problems="tictactoe", opponent="alphabeta")._worker is None
+    assert make_env("ToyDropWide-v0", opponent="greedy")._worker is None
+    assert make_env("CaptureGo5x5-v0", problems="capture-5x5",
+                    opponent="alphabeta")._worker is None

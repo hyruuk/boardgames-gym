@@ -1,6 +1,6 @@
 # boardgames-gym
 
-Classical board games as [Gymnasium](https://gymnasium.farama.org) envs, played with buttons: by a person holding a small controller, and by an agent, in the same env. Each game is played against a bot, tick by tick, with no clock but the ticks, so an episode replays exactly from its seed and its actions.
+Chess and Go as [Gymnasium](https://gymnasium.farama.org) envs, played with buttons: by a person holding a small controller, and by an agent, in the same env. Each game is played against a bot, tick by tick, with no clock but the ticks, so an episode replays exactly from its seed and its actions.
 
 It is made for experiments in which people play in a scanner, and it is the board-game engine of [NeuroimaGym](https://github.com/tomov/fmri-gym).
 
@@ -27,9 +27,9 @@ With problems, N and P go to the next and the previous one, and R starts the att
 
 ```bash
 boardgames-play --list                                    # the games, their packs, the opponents
-boardgames-play --game Chess-v0 --opponent alphabeta?depth=3 --side black
-boardgames-play --game ConnectFour-v0 --problems connectfour --response-seconds 10
-boardgames-play --game TicTacToe-v0 --rule rows=5 --rule cols=5 --rule k=4
+boardgames-play --game Chess-v0 --opponent "stockfish?elo=1500" --side black
+boardgames-play --game Chess-v0 --problems mate-in-1 --response-seconds 30
+boardgames-play --game Go-v0 --rule size=13 --opponent "mcts?playouts=300"
 ```
 
 `--experiment` plays what the flags say and nothing else: no menu, no settings read or kept, problems once through in their order with no key to skip one, and `--results FILE` writes each attempt's outcome.
@@ -40,7 +40,6 @@ Early. What is here now:
 
 | Game | Env ids | Packs of problems |
 |---|---|---|
-| k in a row | `TicTacToe-v0`, `FourInARow-v0` (4 by 9), `ConnectFour-v0`, `Gomoku-v0` | `tictactoe`, `fourinarow`, `connectfour` |
 | Chess (the rules of [python-chess](https://github.com/niklasf/python-chess)) | `Chess-v0` | `core` (26,027 rated puzzles from [Lichess](https://database.lichess.org/#puzzles)), `mate-in-1`, `mate-in-1-choice`, `mate-in-1-judge`, `tactics-easy`, `tactics-medium`, `tactics-hard`, `cursor` |
 | Go, by rules of its own: a simple ko, a pass, and a count by area once the dead stones are taken off; and capture-go, which the first capture wins | `Go-v0` (9 by 9), `CaptureGo-v0` (7 by 7), `CaptureGo5x5-v0`; `size` gives another board, up to 19 by 19 | for boards of 5, 7 and 9 lines: `core-7x7` (500 to play: a capture with one move, a way out of atari, a capture in two), `capture-7x7`, `capture-choice-7x7`, `capture-judge-7x7`, `cursor-7x7` |
 
@@ -48,15 +47,13 @@ Each env plays whole games against a bot, or attempts at problems, one an episod
 
 For an experiment, `boardgames-problems design` takes trials from a bank: so many in each cell of a design, the cells alike in what the experiment does not vary, none that the participant has had before, dealt to runs. [docs/trials.md](docs/trials.md) shows how.
 
-Checkers comes next, and engines as stronger opponents.
-
 ## Use it from Python
 
 ```python
 import gymnasium
 import boardgames_gym  # registers the envs
 
-env = gymnasium.make("ConnectFour-v0", render_mode="rgb_array", opponent="random")
+env = gymnasium.make("CaptureGo5x5-v0", render_mode="rgb_array", opponent="random")
 observation, info = env.reset(seed=0)
 terminated = False
 while not terminated:
@@ -64,7 +61,7 @@ while not terminated:
 print(info["outcome"], info["reason"])
 ```
 
-Problems are played the same way: `gymnasium.make("ConnectFour-v0", problems="connectfour", response_seconds=10)`, and `reset(seed=s)` plays the pack's problem at place `s`.
+Problems are played the same way: `gymnasium.make("Chess-v0", problems="mate-in-1", response_seconds=30)`, and `reset(seed=s)` plays the pack's problem at place `s`.
 
 The opponent is `random`, `greedy`, `alphabeta?depth=N` or `mcts?playouts=N`. Go has a `greedy` and an `mcts` of its own, which pass and count. On a computer that has the engine, chess also has `stockfish?elo=N`, from 0 to 3000 Elo ([Stockfish](https://stockfishchess.org)), and Go has `katago?rank=R`, which plays as people from 20 kyu to 9 dan play ([KataGo](https://github.com/lightvector/KataGo)): [docs/bots.md](docs/bots.md).
 
@@ -80,7 +77,7 @@ An action is twelve buttons, each held or not during the tick:
 
 ## Add a game
 
-A game is one folder under `boardgames_gym/games/`. `games/kinarow` is the whole of what a game has to say; [docs/add-a-game.md](docs/add-a-game.md) gives the steps, and `uv run boardgames-check <game>` says when it is done. [AGENTS.md](AGENTS.md) holds the rules for people and coding agents who change this repository.
+Chess and Go are the games of this package. A game is one folder under `boardgames_gym/games/`, and the interface is there for another: `games/go` is a whole example, `tests/toys.py` has three small ones; [docs/add-a-game.md](docs/add-a-game.md) gives the steps, and `uv run boardgames-check <game>` says when it is done. [AGENTS.md](AGENTS.md) holds the rules for people and coding agents who change this repository.
 
 ## Development
 

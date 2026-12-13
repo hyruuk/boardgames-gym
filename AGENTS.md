@@ -7,7 +7,7 @@ These rules hold for people and for coding agents. To add a game, follow [docs/a
 | Path | What it holds |
 |---|---|
 | `boardgames_gym/game.py` | The game interface (`Game`, `Board`, `Cell`, `Tile`, `Zone`, `Choice`, `Piece`, `Result`) and the registry |
-| `boardgames_gym/games/<name>/` | One game: its rules, notation, board and pieces. `kinarow` is the reference |
+| `boardgames_gym/games/<name>/` | One game: its rules, notation, board and pieces. `go` is the reference for a move that is one cell, `chess` for a move from cell to cell |
 | `boardgames_gym/env.py` | `BoardEnv`, the one env class every game is played in |
 | `boardgames_gym/core/` | The buttons, the picks and the cursor, the draws |
 | `boardgames_gym/render/` | Where things are in a frame, what a frame shows, how it is drawn |

@@ -1,6 +1,6 @@
 # Add a game
 
-A game is one folder, `boardgames_gym/games/<name>/`, with one class. The core gives it everything else: the env and its twelve buttons, the cursor, the frames, a bot that plays at random, savestates, and the checks that say when it is done. `boardgames_gym/games/kinarow/` is the example to copy: about 140 lines give tic-tac-toe, gomoku, four-in-a-row and Connect Four. `boardgames_gym/games/chess/` shows a game of moves from square to square, with a choice at the end of some, on the rules of a library. `boardgames_gym/games/go/` shows a pass that asks "sure?", a rule that looks at the move before (the ko) kept in the state, and problems made and proved by the game's own generator.
+A game is one folder, `boardgames_gym/games/<name>/`, with one class. The core gives it everything else: the env and its twelve buttons, the cursor, the frames, a bot that plays at random, savestates, and the checks that say when it is done. `boardgames_gym/games/go/` is the example of a game whose move is one cell: its rules, a pass that asks "sure?", a rule that looks at the move before (the ko) kept in the state, a count shown on the board, bots of its own, and problems made and proved by its own generator. `boardgames_gym/games/chess/` shows a game of moves from square to square, with a choice at the end of some, on the rules of a library. For the smallest whole games, read `tests/toys.py`: three toy games of about seventy lines each, which the tests play.
 
 Read the [rules for changing this repository](../AGENTS.md) first. They are short.
 
@@ -26,8 +26,8 @@ Read the [rules for changing this repository](../AGENTS.md) first. They are shor
 
 ## Steps
 
-1. Copy `boardgames_gym/games/kinarow/` to `boardgames_gym/games/<name>/`.
-2. Rename the class. Set `name` to the folder's name.
+1. Make the folder `boardgames_gym/games/<name>/` with a file `__init__.py`. `games/go/__init__.py` is the example for each step below. For a short start, copy the toy game of `tests/toys.py` that is nearest to yours: `ToyDrop` for a move that is one pick, `ToyPicks` for a move of two picks and a choice, `ToyDice` for dice.
+2. Name the class. Set `name` to the folder's name.
 3. Write `__init__` with the rule options. Raise `ValueError` for rules the game cannot play.
 4. Write `describe`. It returns the options that `__init__` takes.
 5. Write the state as a frozen dataclass. Put in it everything the rules look at, the past included.
@@ -99,14 +99,14 @@ The rows of `show_targets` follow from `legal_moves` and `picks`. A game writes 
 
 A game's packs are files in `boardgames_gym/games/<name>/packs/`. [problems.md](problems.md) gives the formats and the keys.
 
-1. Write a module that makes the problems, `boardgames_gym/games/<name>/problems.py`. `games/kinarow/problems.py` is the example.
+1. Write a module that makes the problems, `boardgames_gym/games/<name>/problems.py`. `games/go/problems.py` is the example.
 2. Keep a problem only when its answer is proved: by the rules, by a search, or by its source.
 3. Draw everything from one seed with `boardgames_gym.core.rng.Draws`. The module then writes the same files each time.
 4. Give each problem its `covariates`, its `labels` and its `provenance`. Write `features(state)` for the covariates every position has: a design matches cells on them.
 5. Write the packs with `boardgames_gym.problems.files.save`. Give the header the `game`, its `rules` and the `licence`.
 6. Add an entry for each pack file to `PROVENANCE.toml`, with its `generator` or its `source`.
 7. Run `uv run boardgames-check <name> -k problems`. Correct what it reports.
-8. Test that the shipped files are what the module writes, as `tests/test_problems.py` does.
+8. Test that the shipped files are what the module writes, as `tests/test_go_packs.py` does.
 9. If the rules can answer a question about a position (can the player to move win at once?), give it a name and its words in `judgements`, and write `judge`. Run `uv run boardgames-check <name> -k judgements`.
 10. Write a design that uses the pack, and run `uv run boardgames-problems design <file>` ([trials.md](trials.md)). The report shows whether the pack's `covariates` and `labels` are enough to build cells from.
 

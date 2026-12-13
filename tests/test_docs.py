@@ -31,9 +31,9 @@ def test_a_python_example_runs_as_it_is_written(path, block, capsys):
 
 def test_the_pack_written_in_the_problems_reference_is_played_and_solved(tmp_path):
     (tmp_path / "by-hand.toml").write_text(blocks("docs/problems.md", "toml")[0])
-    pack = find(make_game("kinarow"), tmp_path / "by-hand.toml")
+    pack = find(make_game("go", size=5), tmp_path / "by-hand.toml")
     assert [problem.format for problem in pack.problems] == ["play", "choice", "judge", "locate"]
-    env = make("TicTacToe-v0", problems=tmp_path / "by-hand.toml", reply_seconds=0.0,
+    env = make("CaptureGo5x5-v0", problems=tmp_path / "by-hand.toml", reply_seconds=0.0,
                feedback_seconds=0.0)
     for index in range(len(pack.problems)):
         assert _attempt(env, index, lambda env, _: env.solution())["outcome"] == "passed"

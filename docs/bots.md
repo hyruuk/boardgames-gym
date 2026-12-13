@@ -1,6 +1,6 @@
 # Bots
 
-A bot is a player that is not the participant. In a game the participant plays against one, named by its spec: `gymnasium.make("ConnectFour-v0", opponent="alphabeta?depth=4")`.
+A bot is a player that is not the participant. In a game the participant plays against one, named by its spec: `gymnasium.make("Chess-v0", opponent="alphabeta?depth=2")`.
 
 A spec is `id`, or `id?option=value&option=value`. It is checked when the env is made, so a wrong one never fails in the middle of a game.
 
@@ -14,16 +14,6 @@ A spec is `id`, or `id?option=value&option=value`. It is checked when the env is
 | `mcts?playouts=N` | Plays `N` games out at random (50 by default), more of them down the moves that go well, and plays the move it tried most. With `plies=M` it plays each game out for `M` moves at most, and the game's `evaluate` says how it stands then | Nothing |
 
 All four are for games of two players in which one side's gain is the other's loss, with or without dice.
-
-How they do against each other, over 20 games of Connect Four, each bot starting half of them:
-
-| Match | Wins | Time a move |
-|---|---|---|
-| `greedy` against `random` | 20 to 0 | 0.3 ms |
-| `alphabeta?depth=2` against `random` | 20 to 0 | 2 ms |
-| `alphabeta?depth=4` against `greedy` | 17 to 3 | 50 ms |
-| `mcts?playouts=100` against `random` | 20 to 0 | 60 ms |
-| `alphabeta?depth=4` against `mcts?playouts=100` | 17 to 3 | 50 ms |
 
 In chess, `alphabeta` counts pieces and nothing else. At depth 2 it answers in 0.02 to 0.12 s, at depth 3 in 0.06 to 1.2 s, and it plays like a beginner who never leaves a piece to be taken for free. A game of chess played out at random is long, and a draw nearly every time, so chess's own `mcts` plays each game out for 8 moves (`plies=8`) and counts the pieces then: 0.1 s a move with 200 playouts, 0.5 s with 1000. These play like beginners. An opponent of a given strength is Stockfish, below.
 
@@ -108,7 +98,7 @@ A bot's move follows from the state and a seed alone, and the seed from the epis
 
 ## A game's own bots, and how good a state is
 
-A game says how good a state is for a player with `evaluate(state, player)`. `greedy` and `alphabeta` rank states with it. k in a row counts the stretches still open to each side; chess counts pieces.
+A game says how good a state is for a player with `evaluate(state, player)`. `greedy` and `alphabeta` rank states with it. Chess counts pieces; Go counts each side's area as the board stands.
 
 A game brings bots of its own in `bots`, by name, each a function of the game and the spec's options that returns a bot. A game's bot comes before a general one of the same name. In `opponents` a game lists the specs a menu offers for it, the weakest first.
 

@@ -5,12 +5,11 @@ every game conforms leaves out."""
 from __future__ import annotations
 
 from boardgames_gym.game import register_env, register_game
-from boardgames_gym.games.kinarow import KInARow
-from toys import ToyPicks
+from toys import ToyDrop, ToyPicks
 
 
 @register_game
-class SetOrdered(KInARow):
+class SetOrdered(ToyDrop):
     """Its legal moves come out of a set: their order changes from process to process."""
 
     name = "brokenset"
@@ -20,14 +19,14 @@ class SetOrdered(KInARow):
 
 
 @register_game
-class Forgetful(KInARow):
+class Forgetful(ToyDrop):
     """Its text loses whose turn it is on the way back."""
 
     name = "brokentext"
 
     def decode(self, text):
         state = super().decode(text)
-        return type(state)(state.grid, 0)
+        return type(state)(state.columns, 0)
 
 
 @register_game
@@ -41,7 +40,7 @@ class Clashing(ToyPicks):
 
 
 @register_game
-class Stuck(KInARow):
+class Stuck(ToyDrop):
     """Its cursor never leaves the cell it is on."""
 
     name = "brokencursor"
@@ -51,7 +50,7 @@ class Stuck(KInARow):
 
 
 @register_game
-class Endless(KInARow):
+class Endless(ToyDrop):
     """Its games are longer than it says they can be."""
 
     name = "brokenlength"
@@ -59,15 +58,15 @@ class Endless(KInARow):
 
 
 @register_game
-class Undrawable(KInARow):
+class Undrawable(ToyDrop):
     """Its pieces name a painter that does not exist."""
 
     name = "brokenpieces"
-    piece_codes = {"X": "sprite:missing", "O": "disc:white"}
+    piece_codes = {"X": "sprite:missing", "O": "disc:yellow"}
 
 
 @register_game
-class Lenient(KInARow):
+class Lenient(ToyDrop):
     """It plays a move that is not legal instead of refusing it."""
 
     name = "brokenapply"
@@ -79,7 +78,7 @@ class Lenient(KInARow):
 
 
 @register_game
-class Counting(KInARow):
+class Counting(ToyDrop):
     """Asked a question with a yes or a no, it answers with a number."""
 
     name = "brokenjudge"

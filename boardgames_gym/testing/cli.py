@@ -17,7 +17,7 @@ def main(arguments: list[str] | None = None) -> None:
         description="Run the conformance suite: the checks every game has to pass. With no "
                     "name, every registered game is checked.")
     parser.add_argument("names", nargs="*", metavar="NAME",
-                        help="a game (kinarow) or an env id (ConnectFour-v0)")
+                        help="a game (go) or an env id (CaptureGo-v0)")
     parser.add_argument("-k", dest="word", default="",
                         help="run only the checks whose names hold this word")
     parser.add_argument("--import", dest="modules", action="append", default=[],

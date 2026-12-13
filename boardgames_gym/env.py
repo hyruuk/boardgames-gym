@@ -166,8 +166,8 @@ class BoardEnv(gymnasium.Env):
     Either way the episode terminates when the ``feedback`` phase is over; it is never
     truncated.
 
-    :param game: the registered game's name (``kinarow``). The env ids give it, with the
-        game's rules: ``gymnasium.make("ConnectFour-v0")``.
+    :param game: the registered game's name (``go``). The env ids give it, with the game's
+        rules: ``gymnasium.make("CaptureGo-v0")``.
     :param fps: ticks a second. Every argument in seconds is turned into ticks with it.
     :param opponent: in a game, the bot the participant plays against, by its spec.
     :param side: in a game, the participant's player: its number, its name (``black``), or

@@ -19,7 +19,7 @@ def scene_of(game_name: str, **rules) -> Scene:
 
 
 def test_the_fixation_is_a_cross_on_the_background_and_nothing_else():
-    scene = dataclasses.replace(scene_of("kinarow"), overlay="fixation")
+    scene = dataclasses.replace(scene_of("toydrop"), overlay="fixation")
     frame = Painter().frame(scene)
     x, y = scene.centre
     assert tuple(frame[y, x]) == TEXT and tuple(frame[y, x + 12]) == TEXT
@@ -29,7 +29,7 @@ def test_the_fixation_is_a_cross_on_the_background_and_nothing_else():
 
 
 @pytest.mark.parametrize("game, rules", [
-    ("kinarow", {}), ("toypicks", {"style": "lines"}), ("toypicks", {}), ("toydice", {})])
+    ("toydrop", {}), ("toypicks", {"style": "lines"}), ("toypicks", {}), ("toydice", {})])
 def test_every_part_of_a_scene_is_drawn_on_every_style_of_board(game, rules):
     bare = scene_of(game, **rules)
     cells = [spot.id for spot in bare.spots if spot.kind == "cell"]
@@ -57,20 +57,20 @@ def test_every_part_of_a_scene_is_drawn_on_every_style_of_board(game, rules):
 
 
 def test_the_same_scene_is_the_same_picture_from_two_painters():
-    scene = dataclasses.replace(scene_of("kinarow", rows=6, cols=7, k=4), cursor="d3",
+    scene = dataclasses.replace(scene_of("toydrop", cols=7, rows=4), cursor="d3",
                                 pieces=(("d1", "disc:black", 1),), prompt="white to move")
     assert np.array_equal(Painter().frame(scene), Painter().frame(scene))
 
 
 def test_what_a_painter_has_drawn_before_changes_nothing_in_a_picture():
-    scene = dataclasses.replace(scene_of("kinarow", rows=6, cols=7, k=4), cursor="d3",
+    scene = dataclasses.replace(scene_of("toydrop", cols=7, rows=4), cursor="d3",
                                 pieces=(("d1", "disc:black", 1), ("c1", "disc:white", 1)),
                                 targets=("d2", "c1"), blocked=("a1",), pointed=("g1",),
                                 marks=(("arrow", ("a1", "c3"), "1"),), banner="draw")
     used = Painter()
     first = used.frame(scene)
     used.frame(dataclasses.replace(scene_of("toypicks", style="lines"), cursor="a1"))
-    used.frame(dataclasses.replace(scene, cursor="a6", targets=(), banner=""))
+    used.frame(dataclasses.replace(scene, cursor="a4", targets=(), banner=""))
     assert np.array_equal(used.frame(scene), first)         # from the patches it kept
     assert np.array_equal(Painter().frame(scene), first)
 

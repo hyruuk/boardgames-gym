@@ -4,7 +4,9 @@
 with two picks, stacks two pieces on one cell and draws a board of hexagons. ``toypicks``
 has choices picked with the option buttons, a tile, a move that asks "sure?" in words of
 its own, cells that count for a side, pieces that count, a board turned for the second
-player, and a board of lines.
+player, and a board of lines. ``toydrop`` has moves that are a whole column (a zone), discs
+that fall, a board of a grid, a question the rules answer, and an evaluation for the bots
+that look ahead; it is also the small game that the tests of the env play.
 
 They are registered by ``tests/conftest.py``, so the conformance suite checks them as it
 checks any game.
@@ -14,7 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from boardgames_gym.game import (CHANCE, Board, Cell, Choice, Game, Piece, Result, Tile,
+from boardgames_gym.game import (CHANCE, Board, Cell, Choice, Game, Piece, Result, Tile, Zone,
                                  register_env, register_game)
 
 
@@ -217,6 +219,108 @@ class ToyPicks(Game):
                 if count}
 
 
+@dataclass(frozen=True)
+class DropState:
+    """:ivar columns: the discs in each column, from the bottom, ``X`` and ``O``."""
+
+    columns: tuple[str, ...]
+    turn: int
+
+
+@register_game
+class ToyDrop(Game):
+    """Players drop a disc into a column in turn, and the one whose disc fills a column
+    wins. So a column with one place left is a win for whoever moves, and a player puts no
+    disc that leaves one unless there is nothing else. A column holds two discs or more:
+    with one, the first move would win.
+
+    A state as text: each column's discs from the bottom, ``-`` for an empty column, commas
+    between them; who moves: ``XO,X,- O``. A move is its column's letter.
+    """
+
+    name = "toydrop"
+    player_names = ("red", "yellow")
+    piece_codes = {"X": "disc:red", "O": "disc:yellow"}
+    judgements = {"fills": "Can {side} fill a column with one move?"}
+    #: The menu offers one row, which the rules refuse: a menu has to say so, and not start.
+    menu = {"cols": (3, 5, 7), "rows": (1, 2, 3, 4)}
+
+    def __init__(self, cols: int = 3, rows: int = 3) -> None:
+        for rule, value, least in (("cols", cols, 1), ("rows", rows, 2)):
+            if isinstance(value, bool) or not isinstance(value, int) or not least <= value <= 9:
+                raise ValueError(f"toydrop {rule} {value!r}: a whole number from {least} to 9")
+        self.cols, self.rows = cols, rows
+
+    def describe(self) -> dict:
+        return {"cols": self.cols, "rows": self.rows}
+
+    def _cell(self, col: int, height: int) -> str:
+        return f"{chr(97 + col)}{height + 1}"
+
+    def board(self) -> Board:
+        cells = tuple(Cell(self._cell(col, self.rows - 1 - row), col, row)
+                      for row in range(self.rows) for col in range(self.cols))
+        zones = tuple(Zone(chr(97 + col), tuple(self._cell(col, self.rows - 1 - row)
+                                                for row in range(self.rows)))
+                      for col in range(self.cols))
+        return Board(cells=cells, zones=zones, style="grid")
+
+    def initial(self) -> DropState:
+        return DropState(("",) * self.cols, 0)
+
+    def encode(self, state: DropState) -> str:
+        return ",".join(column or "-" for column in state.columns) + " " + "XO"[state.turn]
+
+    def decode(self, text: str) -> DropState:
+        columns, _, turn = text.partition(" ")
+        columns = tuple("" if column == "-" else column for column in columns.split(","))
+        if (turn not in ("X", "O") or len(columns) != self.cols
+                or any(len(column) > self.rows or set(column) - set("XO") for column in columns)
+                or sum(len(column) == self.rows for column in columns) > 1):
+            raise ValueError(f"toydrop: {text!r} is not {self.cols} columns of {self.rows} "
+                             f"discs at most, one of them full at most, then ' X' or ' O'")
+        return DropState(columns, "XO".index(turn))
+
+    def result(self, state: DropState) -> Result | None:
+        for column in state.columns:
+            if len(column) == self.rows:
+                return Result("XO".index(column[-1]), "a column is full")
+        return None
+
+    def to_move(self, state: DropState) -> int | None:
+        return None if self.result(state) else state.turn
+
+    def legal_moves(self, state: DropState) -> list[str]:
+        return [] if self.result(state) else [chr(97 + col) for col in range(self.cols)]
+
+    def apply(self, state: DropState, move: str) -> DropState:
+        if move not in self.legal_moves(state):
+            raise ValueError(f"toydrop: {move!r} is not a move in {self.encode(state)!r}")
+        col = ord(move) - 97
+        columns = (*state.columns[:col], state.columns[col] + "XO"[state.turn],
+                   *state.columns[col + 1:])
+        return DropState(columns, 1 - state.turn)
+
+    def pieces(self, state: DropState) -> dict[str, Piece | str]:
+        return {self._cell(col, height): disc for col, column in enumerate(state.columns)
+                for height, disc in enumerate(column)}
+
+    def judge(self, state: DropState, judgement: str) -> bool:
+        if judgement != "fills":
+            return super().judge(state, judgement)
+        return any(len(column) == self.rows - 1 for column in state.columns)
+
+    def evaluate(self, state: DropState, player: int) -> float:
+        """Ten for the player who moves when a column has one place left, and as much
+        against the other."""
+        if not self.judge(state, "fills"):
+            return 0.0
+        return 10.0 if state.turn == player else -10.0
+
+
 register_env("ToyDice-v0", "toydice")
 register_env("ToyPicks-v0", "toypicks")
 register_env("ToyPicksLines-v0", "toypicks", style="lines")
+register_env("ToyDrop-v0", "toydrop")
+register_env("ToyDropWide-v0", "toydrop", cols=7, rows=4)
+register_env("ToyDropTall-v0", "toydrop", cols=9, rows=9)

@@ -15,7 +15,7 @@ from helpers import IDLE, press, started, wait, wait_for
 
 
 def test_the_phases_last_the_ticks_their_seconds_make_at_the_envs_rate():
-    env = make("TicTacToe-v0", fps=20, fixation_seconds=0.5, reply_seconds=0.25,
+    env = make("ToyDrop-v0", fps=20, fixation_seconds=0.5, reply_seconds=0.25,
                feedback_seconds=0.2)
     env.reset(seed=0)
     assert env.sample()["phase"] == "fixation" and env.contents().overlay == "fixation"
@@ -31,7 +31,7 @@ def test_the_phases_last_the_ticks_their_seconds_make_at_the_envs_rate():
 
 
 def test_the_fixation_is_drawn_from_its_range_by_the_seed():
-    env = make("TicTacToe-v0", fps=60, fixation_seconds=[0.5, 1.0])
+    env = make("ToyDrop-v0", fps=60, fixation_seconds=[0.5, 1.0])
     lengths = set()
     for seed in range(40):
         env.reset(seed=seed)
@@ -50,7 +50,7 @@ def test_the_fixation_is_drawn_from_its_range_by_the_seed():
 
 
 def test_the_reward_comes_on_the_tick_the_game_ends_and_the_episode_after_the_feedback():
-    env = MoveActions(make("TicTacToe-v0", fps=10, feedback_seconds=0.5, reply_seconds=0.1))
+    env = MoveActions(make("ToyDrop-v0", fps=10, feedback_seconds=0.5, reply_seconds=0.1))
     for seed in range(30):
         observation, info = env.reset(seed=seed)
         total, terminated = 0.0, False
@@ -58,11 +58,11 @@ def test_the_reward_comes_on_the_tick_the_game_ends_and_the_episode_after_the_fe
             observation, reward, terminated, truncated, info = env.step(info["legal_moves"][0])
             total += reward
         assert info["phase"] == "done" and not truncated
-        assert total == {"won": 1.0, "lost": -1.0, "draw": 0.0}[info["outcome"]]
+        assert total == {"won": 1.0, "lost": -1.0}[info["outcome"]]
 
 
 def test_the_result_stays_on_the_screen_for_the_feedback_then_the_episode_is_over():
-    env = started("TicTacToe-v0", fps=10, feedback_seconds=0.5, reply_seconds=0.1,
+    env = started("ToyDrop-v0", fps=10, feedback_seconds=0.5, reply_seconds=0.1,
                   opponent="random")
     player = MoveActions(env)
     rewards = []
@@ -93,7 +93,7 @@ def test_the_result_stays_on_the_screen_for_the_feedback_then_the_episode_is_ove
 
 def test_the_same_seed_and_actions_give_the_same_episode():
     def run():
-        env = make("ConnectFour-v0", side="random", fixation_seconds=[0.0, 0.2])
+        env = make("ToyDropWide-v0", side="random", fixation_seconds=[0.0, 0.2])
         env.reset(seed=11)
         record = []
         for action in presses(5, 500):
@@ -107,7 +107,7 @@ def test_the_same_seed_and_actions_give_the_same_episode():
 
 
 def test_seeds_vary_the_side_that_is_drawn_and_the_bots_moves():
-    env = make("TicTacToe-v0", side="random", reply_seconds=0.0)
+    env = make("ToyDropWide-v0", side="random", reply_seconds=0.0)
     sides, replies = set(), set()
     for seed in range(40):
         env.reset(seed=seed)
@@ -118,7 +118,7 @@ def test_seeds_vary_the_side_that_is_drawn_and_the_bots_moves():
 
 
 def test_a_sample_has_every_field_and_only_whole_numbers_and_words():
-    env = started("FourInARow-v0")
+    env = started("ToyDropWide-v0")
     sample = press(env, "select")
     assert tuple(sample) == SAMPLE_FIELDS == env.sample_fields
     assert all(type(value) in (int, str) for value in sample.values())
@@ -128,7 +128,7 @@ def test_a_sample_has_every_field_and_only_whole_numbers_and_words():
 
 
 def test_a_press_before_the_window_opens_is_counted_as_early_and_does_nothing():
-    env = make("TicTacToe-v0", fixation_seconds=0.5)
+    env = make("ToyDrop-v0", fixation_seconds=0.5)
     env.reset(seed=0)
     env.step(IDLE)
     action = IDLE.copy()
@@ -140,7 +140,7 @@ def test_a_press_before_the_window_opens_is_counted_as_early_and_does_nothing():
 
 
 def test_the_observation_shows_the_board_the_marks_and_whose_move_it_is():
-    env = started("TicTacToe-v0", show_last_move=True)
+    env = started("Go-v0", size=3, show_last_move=True)
     press(env, "select")
     observation = env.step(IDLE)[0]
     assert observation["board"].shape == (2, 3, 3) and observation["board"][0, 1, 1] == 1
@@ -149,8 +149,12 @@ def test_the_observation_shows_the_board_the_marks_and_whose_move_it_is():
     wait_for(env, "response")
     observation = env.step(IDLE)[0]
     assert observation["marks"][0].sum() == 1              # the cursor
-    assert observation["marks"][2].sum() == 7              # what can be picked: the free cells
+    assert observation["marks"][2].sum() == 7              # what can be picked: the free points
+    assert observation["options"].tolist() == [1, 0, 0, 0] # and the pass, with a button
     assert observation in env.observation_space
+    # A move that is a whole column is no cell: the plane of what can be picked is empty.
+    dropping = started("ToyDrop-v0")
+    assert dropping.step(IDLE)[0]["marks"][2].sum() == 0
 
 
 def test_the_hints_are_where_a_picked_piece_can_go():
@@ -169,18 +173,18 @@ def test_the_hints_are_where_a_picked_piece_can_go():
 
 
 def test_where_most_empty_cells_can_be_picked_no_hint_is_on_them():
-    env = started("TicTacToe-v0", show_targets=True)
+    env = started("Go-v0", size=3, show_targets=True)
     assert (env.contents().targets, env.contents().blocked) == ((), ())
     observation = env.step(IDLE)[0]
     assert observation["marks"][2].sum() == 9       # a model is still told every one
 
 
 def test_provenance_says_what_an_episode_depends_on():
-    env = make("ConnectFour-v0", fps=30, opponent="random", fixation_seconds=[1, 2],
+    env = make("ToyDropWide-v0", fps=30, opponent="random", fixation_seconds=[1, 2],
                reply_seconds=0.5)
     provenance = env.provenance()
     assert json.loads(json.dumps(provenance)) == provenance
-    assert provenance["game"] == "kinarow" and provenance["rules"]["gravity"] is True
+    assert provenance["game"] == "toydrop" and provenance["rules"] == {"cols": 7, "rows": 4}
     assert provenance["fps"] == 30 and provenance["replay"] == "seed and actions"
     assert provenance["ticks"]["fixation"] == [30, 60] and provenance["ticks"]["reply"] == 15
     assert provenance["opponent"] == {"spec": "random", "id": "random", "options": {},
@@ -189,8 +193,8 @@ def test_provenance_says_what_an_episode_depends_on():
 
 
 def test_a_state_of_another_game_or_no_state_at_all_is_refused():
-    env = started("TicTacToe-v0")
-    other = started("ConnectFour-v0")
+    env = started("ToyDrop-v0")
+    other = started("ToyDropWide-v0")
     for state in (other.get_state(), b"", b"{}", b"\xff", json.dumps({"schema": 99}).encode()):
         with pytest.raises(ValueError, match="not a state of this env"):
             env.set_state(state)
@@ -205,14 +209,14 @@ def test_a_state_of_another_game_or_no_state_at_all_is_refused():
     ({"fixation_seconds": [2, 1]}, "low end"), ({"fixation_seconds": [1, 2, 3]}, "range"),
     ({"reply_seconds": -1}, "reply_seconds"), ({"feedback_seconds": "1"}, "feedback_seconds"),
     ({"option_labels": ["A", "B"]}, "four names"), ({"render_mode": "human"}, "render_mode"),
-    ({"render_size": [10, 10]}, "render_size"), ({"rows": 99}, "kinarow")])
+    ({"render_size": [10, 10]}, "render_size"), ({"rows": 99}, "toydrop")])
 def test_an_argument_out_of_range_is_refused_when_the_env_is_made(arguments, message):
     with pytest.raises(ValueError, match=message):
-        make("TicTacToe-v0", **arguments)
+        make("ToyDrop-v0", **arguments)
 
 
 def test_an_action_that_is_not_twelve_buttons_and_a_step_before_reset_are_refused():
-    env = make("TicTacToe-v0")
+    env = make("ToyDrop-v0")
     with pytest.raises(ValueError, match="reset"):
         env.step(IDLE)
     with pytest.raises(ValueError, match="reset"):
@@ -223,14 +227,14 @@ def test_an_action_that_is_not_twelve_buttons_and_a_step_before_reset_are_refuse
 
 
 def test_frames_are_drawn_only_with_a_render_mode_and_at_the_size_asked_for():
-    assert make("TicTacToe-v0").render() is None
-    env = make("TicTacToe-v0", render_mode="rgb_array", render_size=(640, 480))
+    assert make("ToyDrop-v0").render() is None
+    env = make("ToyDrop-v0", render_mode="rgb_array", render_size=(640, 480))
     env.reset(seed=0)
     assert env.render().shape == (480, 640, 3)
 
 
 def test_gymnasium_makes_the_env_and_plays_it_through_its_wrappers():
-    env = gymnasium.make("Gomoku-v0", render_mode="rgb_array", feedback_seconds=0.1)
+    env = gymnasium.make("Go-v0", render_mode="rgb_array", feedback_seconds=0.1)
     observation, info = env.reset(seed=4)
     assert observation in env.observation_space and info["phase"] == "response"
     for action in presses(9, 50):
@@ -242,14 +246,14 @@ def test_gymnasium_makes_the_env_and_plays_it_through_its_wrappers():
 def test_a_game_whose_rule_has_the_name_of_an_argument_of_the_env_is_refused():
     from boardgames_gym.env import BoardEnv
     from boardgames_gym.game import register_game
-    from boardgames_gym.games.kinarow import KInARow
+    from toys import ToyDrop
 
     @register_game
-    class Shadowing(KInARow):
+    class Shadowing(ToyDrop):
         name = "shadowing"
 
         def __init__(self, side: int = 3) -> None:
-            super().__init__(rows=side, cols=side)
+            super().__init__(cols=side, rows=side)
 
     with pytest.raises(ValueError, match=r"rules \['side'\] have the names of arguments"):
         BoardEnv("shadowing")
