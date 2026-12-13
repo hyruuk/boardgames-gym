@@ -5,6 +5,8 @@ import pytest
 
 from boardgames_gym.bots.registry import make, resolve
 from boardgames_gym.game import make_game
+from boardgames_gym.testing.digest import make as make_env
+from helpers import IDLE
 
 GO = make_game("go", size=5)
 
@@ -95,6 +97,23 @@ def test_a_ko_may_not_be_taken_back_at_once_and_may_after_a_move_elsewhere():
     assert rows(GO, back)[1] == "XO.O." and back.ko == GO.decode(GO.encode(back)).ko
     assert GO.encode(back).split(" ")[2] == "c4"
     assert GO.apply(taken, "pass").ko is None                  # a pass lifts it too
+
+
+def test_with_hints_the_points_where_no_stone_may_be_put_are_marked_and_no_other():
+    def marked(text: str, move: str, **arguments) -> tuple:
+        env = make_env("Go-v0", size=5, **arguments,
+                       problems=[{"id": "p", "position": text, "line": [move]}])
+        env.reset(seed=0)
+        env.step(IDLE)
+        return env.contents().targets, env.contents().blocked
+
+    eye = ".X.../X..../...../...../..... O - 0 0 0 0"
+    assert marked(eye, "c3", show_targets=True) == ((), ("a5",))    # no liberty there
+    assert marked(eye, "c3") == ((), ())                            # the hints are off
+    ko = ".XO../X.XO./.XO../...../..... O b4 0 1 0 1"
+    assert marked(ko, "e1", show_targets=True) == ((), ("a5", "b4"))
+    assert marked("...../...../...../...../..... X - 0 0 0 0", "c3",
+                  show_targets=True) == ((), ())
 
 
 def test_two_passes_end_the_game_and_the_area_is_counted_with_the_komi():

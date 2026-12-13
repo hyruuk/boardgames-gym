@@ -107,9 +107,11 @@ class StartMenu:
         registered = envs()
         rows = [self._row("game", "Game", tuple(registered))]
         name, rules = registered[rows[0].value]
-        game_class = type(make_game(name, **rules))
+        as_registered = make_game(name, **rules)
+        game_class = type(as_registered)
         for rule, values in game_class.menu.items():
-            default = rules.get(rule, values[0])
+            # A rule starts on what the env plays with when nothing is chosen.
+            default = as_registered.describe().get(rule, values[0])
             offered = values if default in values else (default, *values)
             rows.append(self._row(f"rule:{rule}", rule.replace("_", " "), offered, default))
         game, self.problem = self._game(name, rules, rows)
@@ -127,7 +129,7 @@ class StartMenu:
             own = tuple(bot for bot in game.bots if bot not in GENERIC_BOTS)
             rows += [self._row("opponent", "Opponent", (*OPPONENTS, *own), "alphabeta?depth=2"),
                      self._row("side", "You play", (*game.player_names, "random"))]
-        rows += [self._row("show_targets", "Show what can be picked", (False, True)),
+        rows += [self._row("show_targets", "Hints", (False, True)),
                  self._row("fullscreen", "Fullscreen", (False, True)),
                  Row("start", "Start")]
         self.position = min(self.position, len(rows) - 1)

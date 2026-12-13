@@ -293,7 +293,7 @@ def test_a_choice_problem_is_answered_with_one_option_button():
 def test_a_judge_problem_is_answered_yes_or_no_with_the_two_first_options():
     env = attempt(JUDGE)
     scene = env.contents()
-    assert scene.prompt == "Can black win with one move?" and scene.targets == ("c3",)
+    assert scene.prompt == "Can black win with one move?" and scene.pointed == ("c3",)
     assert [(option.button, option.text) for option in scene.options] == [("1", "yes"),
                                                                          ("2", "no")]
     assert press(env, "option3")["events"] == "ignored"
@@ -310,7 +310,7 @@ def test_a_judge_problem_is_answered_yes_or_no_with_the_two_first_options():
 def test_a_locate_problem_is_passed_by_selecting_its_target_with_the_cursor():
     env = attempt(LOCATE)
     scene = env.contents()
-    assert (scene.cursor, scene.targets, scene.prompt) == ("b2", ("c1",), "go to the mark")
+    assert (scene.cursor, scene.pointed, scene.prompt) == ("b2", ("c1",), "go to the mark")
     assert press(env, "next")["events"] == ""               # nothing to cycle through
     assert [press(env, name)["cursor"] for name in ("right", "down")] == ["c2", "c1"]
     sample = press(env, "select")

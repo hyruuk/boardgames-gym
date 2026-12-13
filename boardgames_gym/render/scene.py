@@ -42,7 +42,11 @@ class Scene:
     :ivar pieces: what stands where: target id, painter, count; in the order of ``spots``.
     :ivar cursor: the spot the cursor is on, or None when it is hidden.
     :ivar picked: the spots picked so far in the move being entered.
+    :ivar pointed: the spots a problem points at: the cell to bring the cursor to, the cells
+        a question is about.
     :ivar targets: the spots that can be picked now, when they are shown.
+    :ivar blocked: the empty cells that cannot be picked now, when those are what is shown:
+        where most empty cells can be picked, the few that cannot are the news.
     :ivar last_move: the cells of the move played last.
     :ivar marks: candidate moves: kind (``cell`` or ``arrow``), cells, label.
     :ivar options: the option buttons that do something now.
@@ -63,7 +67,9 @@ class Scene:
     pieces: tuple[tuple[str, str, int], ...] = ()
     cursor: str | None = None
     picked: tuple[str, ...] = ()
+    pointed: tuple[str, ...] = ()
     targets: tuple[str, ...] = ()
+    blocked: tuple[str, ...] = ()
     last_move: tuple[str, ...] = ()
     marks: tuple[tuple[str, tuple[str, ...], str], ...] = ()
     options: tuple[Option, ...] = ()

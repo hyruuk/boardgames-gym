@@ -55,7 +55,11 @@ from ..core.buttons import (BACK, BUTTON_COUNT, DOWN, LEFT, NEXT, OPTIONS, PREVI
 from ..game import envs, make_game  # noqa: E402
 from ..problems.files import packs_for  # noqa: E402
 from ..problems.program import Program, Run  # noqa: E402
+from ..render.draw import (BACKGROUND, CANDIDATE, DIM_TEXT, INK, PANEL, PANEL_EDGE,  # noqa: E402
+                           TEXT)
+from ..render.fonts import Fonts  # noqa: E402
 from ..render.layout import FRAME_SIZE  # noqa: E402
+from ..render.shapes import Patches, Pen, rect  # noqa: E402
 from .menu import Row, Setup, StartMenu  # noqa: E402
 from .settings import load, save  # noqa: E402
 
@@ -84,7 +88,9 @@ STICK_HELD = 0.5
 _AXIS_MAXIMUM = 32767
 #: How far behind the loop may fall before it stops catching up (s).
 _GIVE_UP_SECONDS = 0.1
-BACKGROUND, TEXT, DIM, CHOSEN = (40, 40, 40), (240, 240, 240), (160, 160, 160), (230, 159, 0)
+DIM, CHOSEN = DIM_TEXT, CANDIDATE
+#: The row a menu is on, and what a refusal is written in.
+ROW_ON, REFUSED = (70, 74, 86), (232, 122, 92)
 
 
 class App:
@@ -270,101 +276,126 @@ class App:
         frame = self.env.render()
         surface = pygame.image.frombuffer(frame.tobytes(), frame.shape[1::-1], "RGB").copy()
         if self.screen == "paused":
-            keys = ["arrows: cursor     Space: select     Backspace: back",
-                    "Q / E: previous / next     1 2 3 4: options     F11: whole screen"]
+            keys = [[("arrows", "cursor"), ("Space", "select"), ("Backspace", "back")],
+                    [("Q / E", "previous / next"), ("1 2 3 4", "options"),
+                     ("F11", "whole screen")]]
             if self.run is not None:
-                keys.append("N / P: next / previous problem     R: start the attempt over")
-            self._painter.panel(surface, "Paused", self.pause_rows(), self._pause_at,
-                                [*keys, "up / down: choose     select: confirm     Esc: resume"])
+                keys.append([("N / P", "next / previous problem"),
+                             ("R", "start the attempt over")])
+            self._painter.panel(surface, "Paused", self.pause_rows(), self._pause_at, [
+                *keys, [("up / down", "choose"), ("select", "confirm"), ("Esc", "resume")]])
         elif self.screen == "over":
-            self._painter.line(surface, "select: play again        Esc: back to the menu", TEXT)
+            self._painter.line(surface, "", [("select", "play again"),
+                                             ("Esc", "back to the menu")])
         elif self.screen == "summary":
             passed = sum(result["outcome"] == "passed" for result in self.results)
             self._painter.panel(surface, f"{passed} of {len(self.results)} attempts passed",
-                                [], -1, ["select: back to the menu"])
+                                [], -1, [[("select", "back to the menu")]])
         elif not self.experiment:
-            self._painter.line(surface, "the opponent is thinking        Esc: pause"
-                               if self.thinking() else "Esc: pause, and the keys", DIM)
+            self._painter.line(surface, "the opponent is thinking" if self.thinking() else "",
+                               [("Esc", "pause, and the keys")])
         return surface
 
 
 class _Texts:
-    """Draws the menus: words on a plain ground, or on a panel over a frame."""
+    """Draws the menus: a card of rows on a plain ground, or a panel over a dimmed frame."""
 
     def __init__(self) -> None:
-        pygame.font.init()
-        self._fonts: dict[tuple[bool, int], pygame.font.Font] = {}
+        self._fonts, self._patches = Fonts(), Patches()
 
-    def _font(self, bold: bool, size: int) -> pygame.font.Font:
-        from importlib import resources
-        if (bold, size) not in self._fonts:
-            name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
-            with resources.as_file(resources.files("boardgames_gym") / "fonts" / name) as path:
-                self._fonts[bold, size] = pygame.font.Font(str(path), size)
-        return self._fonts[bold, size]
+    def _pen(self, surface: pygame.Surface) -> Pen:
+        return Pen(surface, self._patches, self._fonts)
 
-    def _write(self, surface: pygame.Surface, words: str, where: tuple[int, int], size: int,
-               colour: tuple[int, int, int], bold: bool = False, centred: bool = False) -> None:
-        written = self._font(bold, size).render(words, True, colour)
-        surface.blit(written, written.get_rect(center=where) if centred
-                     else written.get_rect(midleft=where))
+    def _keys(self, pen: Pen, keys: list[tuple[str, str]], y: int, size: int = 17,
+              before: str = "") -> None:
+        """A line of keys, centred: each key's name in a box, then what it does. ``before``
+        are words that come first."""
+        gap, pad, high = round(size * 1.5), round(size * 0.5), round(size * 1.6)
+        widths = [(pen.width(key, size, True) + 2 * pad, pen.width(does, size))
+                  for key, does in keys]
+        first = pen.width(before, size) + gap if before else 0
+        x = (pen.surface.get_width() - first - sum(key + pad + does for key, does in widths)
+             - gap * (len(keys) - 1)) // 2
+        if before:
+            pen.write(before, (x, y), size, TEXT, anchor="left")
+            x += first
+        for (key, does), (key_width, does_width) in zip(keys, widths):
+            box = pygame.Rect(x, y - high // 2, key_width, high)
+            pen.draw(rect(PANEL_EDGE, tuple(box), size * 0.4),
+                     rect(PANEL, tuple(box.inflate(-2, -2)), size * 0.4 - 1))
+            pen.write(key, box.center, size, TEXT, bold=True)
+            pen.write(does, (box.right + pad, y), size, DIM, anchor="left")
+            x = box.right + pad + does_width + gap
 
     def menu(self, menu: StartMenu, message: str) -> pygame.Surface:
-        """The start menu: a row a line, the one the menu is on standing out."""
+        """The start menu: a card with a row a line, the one the menu is on standing out,
+        and the button that starts."""
         surface = pygame.Surface(FRAME_SIZE)
         surface.fill(BACKGROUND)
+        pen = self._pen(surface)
         width, height = FRAME_SIZE
-        self._write(surface, "boardgames-play", (width // 2, 70), 44, TEXT, bold=True,
-                    centred=True)
+        pen.write("boardgames-play", (width // 2, 62), 38, TEXT, bold=True)
         rows: list[Row] = menu.rows()
-        top, step = 150, min(44, (height - 290) // max(len(rows), 1))
-        for place, row in enumerate(rows):
-            on_it = place == menu.position
-            colour = CHOSEN if on_it else TEXT
-            y = top + place * step
-            if row.key == "start":
-                self._write(surface, "▶  Start" if on_it else "Start", (width // 2, y + 10), 30,
-                            colour, bold=True, centred=True)
-                continue
+        settings = [row for row in rows if row.key != "start"]
+        step = min(46, (height - 318) // max(len(settings), 1))
+        card = pygame.Rect(width // 2 - 350, 112, 700, step * len(settings) + 24)
+        pen.draw(rect(PANEL_EDGE, tuple(card), 18), rect(PANEL, tuple(card.inflate(-2, -2)), 17))
+        for place, row in enumerate(settings):
+            on_it = rows.index(row) == menu.position
+            y = card.top + 12 + step * place + step // 2
+            if on_it:
+                pen.draw(rect(ROW_ON, (card.left + 10, y - step // 2 + 3, card.width - 20,
+                                       step - 6), 10),
+                         rect(CHOSEN, (card.left + 10, y - step // 2 + 10, 5, step - 20), 2))
             # A rule of the game is set a little in, under the game it is a rule of.
-            inset = 28 if row.key.startswith("rule:") else 0
-            self._write(surface, row.label, (width // 2 - 330 + inset, y), 24, colour)
-            shown = f"‹  {row.shown}  ›" if on_it and len(row.values) > 1 else row.shown
-            self._write(surface, shown, (width // 2 + 30, y), 24, colour, bold=on_it)
+            of_the_game = row.key.startswith("rule:")
+            pen.write(row.label, (card.left + (58 if of_the_game else 34), y), 23,
+                      TEXT if on_it or not of_the_game else DIM, anchor="left")
+            shown = f"\u2039  {row.shown}  \u203a" if on_it and len(row.values) > 1 else row.shown
+            pen.write(shown, (card.right - 34, y), 23, CHOSEN if on_it else TEXT, bold=on_it,
+                      anchor="right")
+        button = pygame.Rect(0, 0, 230, 52)
+        button.center = (width // 2, card.bottom + 50)
+        starting = rows[menu.position].key == "start"
+        pen.draw(rect(CHOSEN if starting else PANEL_EDGE, tuple(button), 26),
+                 rect(CHOSEN if starting else PANEL, tuple(button.inflate(-4, -4)), 24))
+        pen.write("Start", button.center, 26, INK if starting else TEXT, bold=True)
         problem = message or menu.problem
         if problem:
-            for line, words in enumerate(_wrapped(problem, 84)[:3]):
-                self._write(surface, words, (width // 2, height - 128 + 26 * line), 19,
-                            (213, 94, 0), centred=True)
-        self._write(surface, "up / down: choose      left / right: change      select: start"
-                    "      Esc: quit", (width // 2, height - 36), 18, DIM, centred=True)
+            for place, words in enumerate(_wrapped(problem, 88)[:3]):
+                pen.write(words, (width // 2, button.bottom + 30 + 24 * place), 18, REFUSED)
+        self._keys(pen, [("up / down", "choose"), ("left / right", "change"),
+                         ("select", "start"), ("Esc", "quit")], height - 34)
         return surface
 
-    def line(self, surface: pygame.Surface, hint: str, colour: tuple[int, int, int]) -> None:
-        """A line of keys above the board, which hides nothing of it."""
-        self._write(surface, hint, (surface.get_width() // 2, 16), 16, colour, centred=True)
+    def line(self, surface: pygame.Surface, words: str, keys: list[tuple[str, str]]) -> None:
+        """A line of words and keys above the board, which hides nothing of it."""
+        self._keys(self._pen(surface), keys, 16, 14, words)
 
     def panel(self, surface: pygame.Surface, title: str, rows: list[str], at: int,
-              hints: list[str]) -> None:
-        """A panel over the frame: a title, rows to choose among, lines of keys."""
+              keys: list[list[tuple[str, str]]]) -> None:
+        """A panel over the frame, which is dimmed: a title, rows to choose among, lines of
+        keys."""
         width, height = surface.get_size()
-        box = pygame.Rect(0, 0, 660, 104 + 46 * len(rows) + 26 * len(hints))
+        dim = pygame.Surface((width, height), pygame.SRCALPHA)
+        dim.fill((0, 0, 0, 150))
+        surface.blit(dim, (0, 0))
+        pen = self._pen(surface)
+        box = pygame.Rect(0, 0, 640, 100 + 48 * len(rows) + 34 * len(keys) + 22)
         box.center = (width // 2, height // 2)
-        shade = pygame.Surface(box.size, pygame.SRCALPHA)
-        shade.fill((20, 20, 20, 235))
-        surface.blit(shade, box.topleft)
-        pygame.draw.rect(surface, DIM, box, 2)
-        y = box.top + 44
+        pen.draw(rect(PANEL_EDGE, tuple(box), 20), rect(PANEL, tuple(box.inflate(-2, -2)), 19))
+        y = box.top + 48
         if title:
-            self._write(surface, title, (box.centerx, y), 30, TEXT, bold=True, centred=True)
-            y += 56
+            pen.write(title, (box.centerx, y), 30, TEXT, bold=True)
+            y += 58
         for place, row in enumerate(rows):
-            self._write(surface, row, (box.centerx, y), 24, CHOSEN if place == at else TEXT,
-                        bold=place == at, centred=True)
-            y += 46
-        for place, hint in enumerate(hints):
-            self._write(surface, hint, (box.centerx, box.bottom - 26 * (len(hints) - place)), 16,
-                        DIM, centred=True)
+            if place == at:
+                pen.draw(rect(ROW_ON, (box.left + 70, y - 21, box.width - 140, 42), 10),
+                         rect(CHOSEN, (box.left + 70, y - 13, 5, 26), 2))
+            pen.write(row, (box.centerx, y), 24, TEXT, bold=place == at)
+            y += 48
+        for place, keys_of_line in enumerate(keys):
+            self._keys(pen, keys_of_line, box.bottom - 34 * (len(keys) - place) - 2, 15)
 
 
 def _wrapped(words: str, width: int) -> list[str]:
@@ -607,7 +638,8 @@ def parser() -> argparse.ArgumentParser:
                            "whenever it is answered")
     made.add_argument("--reply-seconds", type=float, metavar="S")
     made.add_argument("--show-targets", action="store_true",
-                      help="mark what can be picked on the board")
+                      help="mark hints on the board: where a picked piece can go, and the "
+                           "points where nothing may be put")
     made.add_argument("--seed", type=int, default=0, help="the first episode's seed")
     made.add_argument("--fullscreen", action="store_true")
     made.add_argument("--experiment", action="store_true",

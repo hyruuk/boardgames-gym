@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 import boardgames_gym  # noqa: F401  (registers the envs)
-from boardgames_gym.core.buttons import BUTTON_COUNT
+from boardgames_gym.core.buttons import BUTTON_COUNT, BUTTONS
 from boardgames_gym.env import PHASES, SAMPLE_FIELDS
 from boardgames_gym.testing.digest import make, presses
 from boardgames_gym.wrappers import MoveActions
@@ -151,6 +151,28 @@ def test_the_observation_shows_the_board_the_marks_and_whose_move_it_is():
     assert observation["marks"][0].sum() == 1              # the cursor
     assert observation["marks"][2].sum() == 7              # what can be picked: the free cells
     assert observation in env.observation_space
+
+
+def test_the_hints_are_where_a_picked_piece_can_go():
+    position = {"fen": "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", "opponent": "greedy",
+                "side": "white"}
+    env = started("Chess-v0", show_targets=True, **position)
+    assert env.contents().targets == ()             # a mark on every piece says little
+    for button in env.presses("e4d5")[:-1]:         # pick the pawn, and go to what it takes
+        press(env, BUTTONS[button])
+    scene = env.contents()
+    assert (scene.picked, scene.targets, scene.blocked) == (("e4",), ("d5", "e5"), ())
+    quiet = started("Chess-v0", **position)
+    for button in quiet.presses("e4d5")[:-1]:
+        press(quiet, BUTTONS[button])
+    assert quiet.contents().targets == ()           # and nothing when hints are off
+
+
+def test_where_most_empty_cells_can_be_picked_no_hint_is_on_them():
+    env = started("TicTacToe-v0", show_targets=True)
+    assert (env.contents().targets, env.contents().blocked) == ((), ())
+    observation = env.step(IDLE)[0]
+    assert observation["marks"][2].sum() == 9       # a model is still told every one
 
 
 def test_provenance_says_what_an_episode_depends_on():

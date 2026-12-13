@@ -1,35 +1,42 @@
 """How a scene is drawn: off screen, with pygame's surfaces, into an array of RGB bytes.
 
 Nothing here opens a window, and nothing reads a clock: a frame follows from its scene alone.
-The cursor, the picks, the targets and the candidates are told apart by their shapes and their
+The cursor, the picks, the hints and the candidates are told apart by their shapes and their
 lightness first, so that they read the same without colour vision.
 """
 
 from __future__ import annotations
 
 import math
-from importlib import resources
 
 import numpy as np
 import pygame
 
 from ..game import sprite_file
+from .fonts import Fonts
 from .layout import Spot
 from .scene import Scene
+from .shapes import SMOOTH, Patches, Pen, circle, line, polygon, rect, smooth, solid
 
-BACKGROUND = (64, 64, 64)
-TEXT = (240, 240, 240)
-DIM_TEXT = (176, 176, 176)
+BACKGROUND = (34, 36, 40)
+TEXT = (238, 240, 244)
+DIM_TEXT = (160, 166, 176)
+#: What a tile and a banner are filled and edged with.
+PANEL, PANEL_EDGE = (52, 55, 62), (104, 110, 122)
+#: The darkest lines: outlines, and the words on a light badge.
+INK = (20, 21, 24)
 #: Cool squares, on which pieces of warm colours stand out, the light ones and the dark.
 LIGHT_SQUARE, DARK_SQUARE = (222, 227, 230), (140, 162, 173)
-GRID_FILL, GRID_LINE = (226, 214, 190), (92, 80, 66)
-LINES_FILL, LINES_LINE = (220, 180, 96), (40, 30, 20)
-TILE_FILL, TILE_EDGE = (96, 96, 96), (150, 150, 150)
+GRID_FILL, GRID_LINE = (228, 216, 192), (166, 150, 122)
+LINES_FILL, LINES_LINE = (222, 184, 106), (62, 44, 24)
 #: The colours of marks, from Okabe and Ito's palette for every kind of colour vision.
 LAST_MOVE = (86, 180, 233)
-TARGET = (0, 158, 115)
 PICKED = (240, 228, 66)
-CANDIDATE = (230, 159, 0)
+CANDIDATE = (236, 164, 20)
+BLOCKED = (150, 44, 30)
+CURSOR = (255, 255, 255)
+#: A hint is a shade over what is there, this solid.
+HINT = (0, 0, 0, 76)
 #: What a disc, a stone or a letter may be coloured.
 PIECE_COLOURS = {"black": (24, 24, 24), "white": (244, 244, 244), "red": (213, 94, 0),
                  "yellow": (240, 228, 66), "blue": (0, 114, 178), "green": (0, 158, 115)}
@@ -64,32 +71,33 @@ def check_painter(painter: str, game: str = "") -> None:
 
 
 class Painter:
-    """Draws scenes. It keeps the fonts it has opened and the last board it drew, since a
-    board stays the same from frame to frame."""
+    """Draws scenes. It keeps the fonts, the patches and the pictures it has made, and the
+    last board it drew, since a board stays the same from frame to frame."""
 
     def __init__(self) -> None:
-        pygame.font.init()
-        self._fonts: dict[tuple[bool, int], pygame.font.Font] = {}
-        self._sprites: dict[tuple[str, int], pygame.Surface] = {}
+        self._fonts = Fonts()
+        self._patches = Patches()
+        self._pictures: dict[tuple, pygame.Surface] = {}
         self._board_of: tuple | None = None
         self._board: pygame.Surface | None = None
 
     def frame(self, scene: Scene) -> np.ndarray:
         """``scene`` as ``(height, width, 3)`` RGB bytes, read-only."""
-        surface = pygame.Surface(scene.size)
-        surface.fill(BACKGROUND)
         if scene.overlay == "fixation":
+            surface = pygame.Surface(scene.size)
+            surface.fill(BACKGROUND)
             self._cross(surface, scene)
         else:
-            surface.blit(self._board_layer(scene), (0, 0))
-            self._marks_under(surface, scene)
-            self._pieces(surface, scene)
-            self._tiles(surface, scene)
-            self._marks_over(surface, scene)
-            self._strip(surface, scene)
-        frame = np.ascontiguousarray(pygame.surfarray.array3d(surface).swapaxes(0, 1))
-        frame.flags.writeable = False
-        return frame
+            surface = self._board_layer(scene).copy()
+            pen = Pen(surface, self._patches, self._fonts)
+            self._marks_under(pen, scene)
+            self._pieces(pen, scene)
+            self._tiles(pen, scene)
+            self._marks_over(pen, scene)
+            self._strip(pen, scene)
+        width, height = scene.size
+        return np.frombuffer(pygame.image.tobytes(surface, "RGB"), np.uint8).reshape(
+            height, width, 3)
 
     # ---- the parts of a frame ----------------------------------------------------------
 
@@ -104,98 +112,118 @@ class Painter:
         if key != self._board_of:
             layer = pygame.Surface(scene.size)
             layer.fill(BACKGROUND)
-            getattr(self, f"_board_of_{scene.style}")(layer, scene)
+            pen = Pen(layer, self._patches, self._fonts)
+            if scene.style != "hex":
+                left, top, width, height = scene.board
+                pen.picture(_shadow(scene.board, scene.unit // 2),
+                            (left + width / 2, top + height / 2 + scene.unit // 14))
+            getattr(self, f"_board_of_{scene.style}")(pen, scene)
             self._board_of, self._board = key, layer
         return self._board
 
-    def _board_of_squares(self, layer: pygame.Surface, scene: Scene) -> None:
+    def _board_of_squares(self, pen: Pen, scene: Scene) -> None:
+        pen.draw(rect(DARK_SQUARE, scene.board))
         for spot in _cells(scene):
-            dark = (round(spot.column) + round(spot.row)) % 2
-            pygame.draw.rect(layer, DARK_SQUARE if dark else LIGHT_SQUARE,
-                             _square(spot, scene.unit))
+            if (round(spot.column) + round(spot.row)) % 2 == 0:
+                pen.draw(_cell(LIGHT_SQUARE, spot, scene))
 
-    def _board_of_grid(self, layer: pygame.Surface, scene: Scene) -> None:
-        width = max(scene.unit // 32, 1)
+    def _board_of_grid(self, pen: Pen, scene: Scene) -> None:
+        pen.draw(rect(GRID_LINE, scene.board, radius=scene.unit * 0.06))
         for spot in _cells(scene):
-            pygame.draw.rect(layer, GRID_FILL, _square(spot, scene.unit))
-            pygame.draw.rect(layer, GRID_LINE, _square(spot, scene.unit), width)
+            pen.draw(_cell(GRID_FILL, spot, scene))
 
-    def _board_of_lines(self, layer: pygame.Surface, scene: Scene) -> None:
-        pygame.draw.rect(layer, LINES_FILL, scene.board)
-        width = max(scene.unit // 24, 1)
+    def _board_of_lines(self, pen: Pen, scene: Scene) -> None:
+        pen.draw(rect(LINES_FILL, scene.board, radius=scene.unit * 0.08))
+        width = max(scene.unit / 26, 1.5)
         cells = _cells(scene)
         by_id = {spot.id: spot for spot in cells}
         joined = [(by_id[one], by_id[other]) for one, other in scene.edges]
         if not joined:
             for along in ("row", "column"):
-                for line in sorted({getattr(spot, along) for spot in cells}):
-                    on_it = sorted((spot for spot in cells if getattr(spot, along) == line),
+                for row_or_column in sorted({getattr(spot, along) for spot in cells}):
+                    on_it = sorted((spot for spot in cells
+                                    if getattr(spot, along) == row_or_column),
                                    key=lambda spot: (spot.x, spot.y))
                     joined.append((on_it[0], on_it[-1]))
         for one, other in joined:
-            pygame.draw.line(layer, LINES_LINE, (one.x, one.y), (other.x, other.y), width)
+            # Half a line's width further, so that the lines meet squarely at the corners.
+            length = math.hypot(other.x - one.x, other.y - one.y) or 1.0
+            along = ((other.x - one.x) / length * width / 2, (other.y - one.y) / length * width / 2)
+            pen.draw(line(LINES_LINE, (one.x - along[0], one.y - along[1]),
+                          (other.x + along[0], other.y + along[1]), width))
         for spot in cells:
             if spot.mark == "star":
-                pygame.draw.circle(layer, LINES_LINE, (spot.x, spot.y), max(scene.unit // 10, 3))
+                pen.draw(circle(LINES_LINE, (spot.x, spot.y), max(scene.unit * 0.085, 3)))
 
-    def _board_of_hex(self, layer: pygame.Surface, scene: Scene) -> None:
-        radius = scene.unit / math.sqrt(3)
+    def _board_of_hex(self, pen: Pen, scene: Scene) -> None:
         for spot in _cells(scene):
-            corners = [(spot.x + radius * math.cos(math.radians(30 + 60 * corner)),
-                        spot.y + radius * math.sin(math.radians(30 + 60 * corner)))
-                       for corner in range(6)]
-            pygame.draw.polygon(layer, GRID_FILL, corners)
-            pygame.draw.polygon(layer, GRID_LINE, corners, max(scene.unit // 32, 1))
+            pen.draw(polygon(GRID_LINE, _hexagon(spot, scene.unit / math.sqrt(3))),
+                     _cell(GRID_FILL, spot, scene))
 
-    def _marks_under(self, surface: pygame.Surface, scene: Scene) -> None:
-        """The last move's cells, tinted under the pieces."""
-        if not scene.last_move:
+    def _marks_under(self, pen: Pen, scene: Scene) -> None:
+        """Under the pieces, on a board of cells: the last move's cells and the picked ones,
+        tinted."""
+        if scene.style == "lines":
             return
-        tint = pygame.Surface((scene.unit, scene.unit), pygame.SRCALPHA)
-        tint.fill((*LAST_MOVE, 110))
-        for spot in _named(scene, scene.last_move):
-            if spot.kind == "cell":
-                surface.blit(tint, _square(spot, scene.unit)[:2])
+        for cells, tint in ((scene.last_move, (*LAST_MOVE, 105)), (scene.picked, (*PICKED, 150))):
+            for spot in _named(scene, cells):
+                if spot.kind == "cell":
+                    pen.draw(_cell(tint, spot, scene))
 
-    def _pieces(self, surface: pygame.Surface, scene: Scene) -> None:
+    def _pieces(self, pen: Pen, scene: Scene) -> None:
         spots = {spot.id: spot for spot in scene.spots}
         for target, painter, count in scene.pieces:
             spot = spots[target]
             kind, _, rest = painter.partition(":")
             if kind == "sprite":
-                picture = self._sprite(rest, round(scene.unit * PAINTERS[kind]))
-                surface.blit(picture, picture.get_rect(center=(spot.x, spot.y)))
+                pen.picture(self._sprite(rest, round(scene.unit * PAINTERS[kind])),
+                            (spot.x, spot.y))
             elif kind == "letter":
                 letter, _, colour = rest.partition(":")
-                self._write(surface, letter, (spot.x, spot.y), round(scene.unit * 0.6),
-                            PIECE_COLOURS[colour or "black"], bold=True)
+                pen.write(letter, (spot.x, spot.y), round(scene.unit * 0.6),
+                          PIECE_COLOURS[colour or "black"], bold=True)
             else:
-                fill = PIECE_COLOURS[rest]
-                edge = (24, 24, 24) if sum(fill) > 384 else (208, 208, 208)
-                radius = round(scene.unit * PAINTERS[kind])
-                pygame.draw.circle(surface, fill, (spot.x, spot.y), radius)
-                pygame.draw.circle(surface, edge, (spot.x, spot.y), radius,
-                                   max(scene.unit // 40, 1))
+                pen.picture(self._ball(rest, round(scene.unit * PAINTERS[kind] * SMOOTH)),
+                            (spot.x, spot.y))
             if count > 1:
-                self._write(surface, str(count),
-                            (spot.x + scene.unit // 4, spot.y + scene.unit // 4),
-                            round(scene.unit * 0.3), CANDIDATE, bold=True)
+                where = (spot.x + scene.unit * 0.27, spot.y + scene.unit * 0.27)
+                pen.draw(circle(INK, where, scene.unit * 0.17),
+                         circle(CANDIDATE, where, scene.unit * 0.15))
+                pen.write(str(count), where, round(scene.unit * 0.22), INK, bold=True)
 
-    def _marks_over(self, surface: pygame.Surface, scene: Scene) -> None:
-        """Over the pieces: the targets, the picks, the candidates, then the cursor."""
+    def _marks_over(self, pen: Pen, scene: Scene) -> None:
+        """Over the pieces: the last move and the picks on a board of lines, the hints, what
+        a problem points at, the candidates, then the cursor."""
         unit = scene.unit
+        standing = {target: painter for target, painter, _ in scene.pieces}
+        if scene.style == "lines":
+            for spot in _named(scene, scene.last_move):
+                if spot.kind == "cell":
+                    # A small ring: light on a dark stone, dark on a light one and on wood.
+                    dark = spot.id in standing and sum(_fill_of(standing[spot.id])) < 384
+                    pen.draw(circle((236, 236, 236) if dark else (40, 40, 40),
+                                    (spot.x, spot.y), unit * 0.2, unit * 0.055))
+            for spot in _named(scene, scene.picked):
+                if spot.kind == "cell":
+                    pen.draw(circle(INK, (spot.x, spot.y), unit * 0.5, unit * 0.1),
+                             circle(PICKED, (spot.x, spot.y), unit * 0.48, unit * 0.06))
         for spot in _named(scene, scene.targets):
+            if spot.kind != "cell":
+                continue
+            if spot.id in standing:     # something to take: a ring round it
+                pen.draw(circle(HINT, (spot.x, spot.y), unit * 0.47, unit * 0.07))
+            else:                       # somewhere to go: a dot
+                pen.draw(circle(HINT, (spot.x, spot.y), unit * 0.14))
+        for spot in _named(scene, scene.blocked):
             if spot.kind == "cell":
-                pygame.draw.circle(surface, (24, 24, 24), (spot.x, spot.y), unit // 6 + 2,
-                                   max(unit // 20, 3) + 4)
-                pygame.draw.circle(surface, TARGET, (spot.x, spot.y), unit // 6,
-                                   max(unit // 20, 3))
-        thick = _cursor_thickness(unit)
-        for spot in _named(scene, scene.picked):
+                reach, thick = unit * 0.13, max(unit * 0.055, 2)
+                pen.draw(*(line(BLOCKED, (spot.x - reach, spot.y - slant * reach),
+                                (spot.x + reach, spot.y + slant * reach), thick)
+                           for slant in (1, -1)))
+        for spot in _named(scene, scene.pointed):
             if spot.kind == "cell":
-                # Inside the cursor's outline, which is often on the same cell.
-                inside = pygame.Rect(_square(spot, unit)).inflate(-2 * thick - 4, -2 * thick - 4)
-                _corners(surface, tuple(inside), PICKED, thick)
+                pen.draw(circle(INK, (spot.x, spot.y), unit * 0.4, unit * 0.14),
+                         circle(CANDIDATE, (spot.x, spot.y), unit * 0.38, unit * 0.1))
         corners: dict[tuple[int, int], set[tuple[int, int]]] = {}
         for kind, cells, label in scene.marks:
             ends = _named(scene, cells)
@@ -203,80 +231,154 @@ class Painter:
                 continue
             where, radius = (ends[-1].x, ends[-1].y), 0.3
             if kind == "arrow" and len(ends) == 2:
-                _arrow(surface, ends[0], ends[1], unit)
+                _arrow(pen, ends[0], ends[1], unit)
                 where = _label_place(ends[0], ends[1], unit, corners)
                 radius = 0.2
-            pygame.draw.circle(surface, CANDIDATE, where, round(unit * radius))
-            pygame.draw.circle(surface, (24, 24, 24), where, round(unit * radius),
-                               max(unit // 32, 2))
+            if label or kind != "arrow":    # an arrow with no name needs no badge
+                pen.draw(circle(INK, where, unit * radius + max(unit * 0.03, 1.5)),
+                         circle(CANDIDATE, where, unit * radius))
             if label:
-                self._write(surface, label, where, round(unit * radius * 1.35), (24, 24, 24),
-                            bold=True)
+                pen.write(label, where, round(unit * radius * 1.35), INK, bold=True)
         if scene.cursor is not None:
             spot = _named(scene, (scene.cursor,))[0]
-            box = _square(spot, unit) if spot.kind == "cell" else _tile_box(spot, scene)
-            pygame.draw.rect(surface, (0, 0, 0), box, thick)
-            pygame.draw.rect(surface, (255, 255, 255),
-                             pygame.Rect(box).inflate(-2 * (thick // 2), -2 * (thick // 2)),
-                             thick // 2)
+            thick = _cursor_thickness(unit)
+            if spot.kind == "tile":
+                box = pygame.Rect(_tile_box(spot, scene)).inflate(2 * thick + 4, 2 * thick + 4)
+                _ring(pen, tuple(box), box.height / 2, thick)
+            elif scene.style in ("lines", "hex"):
+                pen.draw(circle(INK, (spot.x, spot.y), unit * 0.5, thick + 2),
+                         circle(CURSOR, (spot.x, spot.y), unit * 0.5 - 1, thick))
+            else:
+                box = pygame.Rect(_square(spot, unit)).inflate(-2, -2)
+                _ring(pen, tuple(box), unit * 0.12, thick)
 
-    def _tiles(self, surface: pygame.Surface, scene: Scene) -> None:
+    def _tiles(self, pen: Pen, scene: Scene) -> None:
         for spot in scene.spots:
             if spot.kind != "tile":
                 continue
-            box = _tile_box(spot, scene)
-            pygame.draw.rect(surface, TILE_FILL, box, border_radius=8)
-            edge = (PICKED if spot.id in scene.picked
-                    else TARGET if spot.id in scene.targets else TILE_EDGE)
-            pygame.draw.rect(surface, edge, box, 3, border_radius=8)
-            self._write(surface, spot.label, (spot.x, spot.y), round(scene.tile[1] * 0.42), TEXT)
+            box = pygame.Rect(_tile_box(spot, scene))
+            picked = spot.id in scene.picked
+            pen.draw(rect(PICKED if picked else PANEL_EDGE, tuple(box), radius=box.height / 2),
+                     rect(PANEL, tuple(box.inflate(-4, -4)), radius=box.height / 2 - 2))
+            pen.write(spot.label, (spot.x, spot.y), round(scene.tile[1] * 0.42),
+                      PICKED if picked else TEXT)
 
-    def _strip(self, surface: pygame.Surface, scene: Scene) -> None:
+    def _strip(self, pen: Pen, scene: Scene) -> None:
         left, top, width, height = scene.strip
-        size = round(height * 0.36)
+        size = round(height * 0.34)
         # Two rows when the options, or a banner beside the words, need the second one.
         two_rows = bool(scene.options) or bool(scene.prompt and scene.banner)
         first, second = top + height // (4 if two_rows else 2), top + 3 * height // 4
         if scene.prompt:
-            self._write(surface, scene.prompt, (left, first), size, DIM_TEXT, anchor="left")
+            pen.write(scene.prompt, (left, first), size, TEXT, anchor="left")
         if scene.banner:
-            self._write(surface, scene.banner, (left + width // 2, second if two_rows else first),
-                        round(size * 1.15), TEXT, bold=True)
+            bold = round(size * 1.08)
+            box = pygame.Rect(0, 0, pen.width(scene.banner, bold, True) + 2 * bold,
+                              round(bold * 1.7))
+            box.center = (left + width // 2, second if two_rows else first)
+            pen.draw(rect(PANEL_EDGE, tuple(box), radius=box.height / 2),
+                     rect(PANEL, tuple(box.inflate(-4, -4)), radius=box.height / 2 - 2))
+            pen.write(scene.banner, box.center, bold, TEXT, bold=True)
         x = left
         for option in scene.options:
-            y = second
-            label = self._font(True, size).render(f" {option.button} ", True, (24, 24, 24),
-                                                  PICKED if option.focused else CANDIDATE)
-            surface.blit(label, label.get_rect(midleft=(x, y)))
-            x += label.get_width() + 8
-            x += self._write(surface, option.text, (x, y), size, TEXT, anchor="left") + 28
+            # The key to press, as a key: the one the focus is on is white.
+            key = pygame.Rect(x, second - round(size * 0.72), max(
+                pen.width(option.button, size, True) + round(size * 0.7), round(size * 1.45)),
+                round(size * 1.44))
+            pen.draw(rect(INK, tuple(key.inflate(4, 4)), radius=size * 0.3 + 2),
+                     rect(CURSOR if option.focused else CANDIDATE, tuple(key), radius=size * 0.3))
+            pen.write(option.button, key.center, size, INK, bold=True)
+            x = key.right + round(size * 0.4)
+            x += pen.write(option.text, (x, second), size, TEXT, anchor="left") + round(size * 1.1)
+
+    # ---- pictures made once ------------------------------------------------------------
 
     def _sprite(self, name: str, side: int) -> pygame.Surface:
         """The picture ``GAME/NAME`` at ``side`` pixels: read once, scaled once a size."""
-        if (name, side) not in self._sprites:
+        if ("sprite", name, side) not in self._pictures:
             game, _, picture = name.partition("/")
-            read = pygame.image.load(str(sprite_file(game, picture)))
-            self._sprites[name, side] = pygame.transform.smoothscale(read, (side, side))
-        return self._sprites[name, side]
+            read = solid(pygame.image.load(str(sprite_file(game, picture))))
+            self._pictures["sprite", name, side] = pygame.transform.smoothscale(read, (side, side))
+        return self._pictures["sprite", name, side]
 
-    # ---- words -------------------------------------------------------------------------
+    def _ball(self, colour: str, radius: int) -> pygame.Surface:
+        """A disc or a stone of ``colour``, lit from the upper left, with the shadow it
+        casts: made once a size. ``radius`` is :data:`SMOOTH` times the one it is shown at."""
+        if ("ball", colour, radius) not in self._pictures:
+            self._pictures["ball", colour, radius] = smooth(_ball(PIECE_COLOURS[colour], radius))
+        return self._pictures["ball", colour, radius]
 
-    def _font(self, bold: bool, size: int) -> pygame.font.Font:
-        if (bold, size) not in self._fonts:
-            name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
-            with resources.as_file(resources.files("boardgames_gym") / "fonts" / name) as path:
-                self._fonts[bold, size] = pygame.font.Font(str(path), size)
-        return self._fonts[bold, size]
 
-    def _write(self, surface: pygame.Surface, words: str, where: tuple[int, int], size: int,
-               colour: tuple[int, int, int], bold: bool = False, anchor: str = "centre") -> int:
-        """Write ``words`` centred on ``where``, or starting there (``anchor="left"``);
-        return their width."""
-        written = self._font(bold, size).render(words, True, colour)
-        box = (written.get_rect(midleft=where) if anchor == "left"
-               else written.get_rect(center=where))
-        surface.blit(written, box)
-        return written.get_width()
+def _ball(fill: tuple[int, int, int], radius: int) -> pygame.Surface:
+    """A round piece on a clear ground: its shadow, its rim, and its face in rings that go
+    from a shade at the rim to a light near the upper left."""
+    margin = max(radius // 5, 2)
+    side = 2 * (radius + margin)
+    picture = pygame.Surface((side, side), pygame.SRCALPHA)
+    middle = side // 2
+    pygame.draw.circle(picture, (0, 0, 0, 64), (middle + margin // 3, middle + margin // 2 + 1),
+                       radius)
+    light_piece = sum(fill) > 384
+    shade = tuple(round(part * (0.80 if light_piece else 0.45)) for part in fill)
+    light = tuple(min(round(part + (255 - part) * (0.8 if light_piece else 0.32)), 255)
+                  for part in fill)
+    rim = tuple(round(part * 0.6) for part in shade) if light_piece else (0, 0, 0)
+    pygame.draw.circle(picture, rim, (middle, middle), radius)
+    rings = max(radius // 3, 16)
+    for ring in range(rings):
+        part = ring / (rings - 1)
+        colour = tuple(round(dark + (bright - dark) * part ** 1.6)
+                       for dark, bright in zip(shade, light))
+        reach = round((radius - max(radius // 22, 1)) * (1 - 0.82 * part))
+        shift = round(radius * 0.34 * part)
+        pygame.draw.circle(picture, colour, (middle - shift, middle - shift), max(reach, 1))
+    return picture
+
+
+def _shadow(board: tuple[int, int, int, int], reach: int) -> pygame.Surface:
+    """A soft shadow for a board, ``reach`` pixels larger on every side: a dark box scaled
+    down and up again, which blurs it."""
+    width, height = board[2] + 2 * reach, board[3] + 2 * reach
+    sharp = pygame.Surface((width, height), pygame.SRCALPHA)
+    pygame.draw.rect(sharp, (0, 0, 0, 110), sharp.get_rect().inflate(-2 * reach, -2 * reach),
+                     border_radius=reach // 4)
+    small = pygame.transform.smoothscale(sharp, (max(width // 12, 4), max(height // 12, 4)))
+    return pygame.transform.smoothscale(small, (width, height))
+
+
+def _cell(colour: tuple[int, ...], spot: Spot, scene: Scene) -> tuple:
+    """A cell filled with ``colour``, in the shape its style of board gives it: the whole
+    square, the square inside the grid's lines, or the hexagon inside its outline."""
+    unit = scene.unit
+    if scene.style == "squares":
+        return rect(colour, _square(spot, unit))
+    if scene.style == "hex":
+        return polygon(colour, _hexagon(spot, unit / math.sqrt(3) - max(unit / 28, 1)))
+    gap = max(unit / 40, 1)
+    left, top, width, height = _square(spot, unit)
+    return rect(colour, (left + gap, top + gap, width - 2 * gap, height - 2 * gap),
+                radius=unit * 0.05)
+
+
+def _hexagon(spot: Spot, reach: float) -> list[tuple[float, float]]:
+    """The corners of a hexagon round a cell's centre, ``reach`` pixels from it."""
+    return [(spot.x + reach * math.cos(math.radians(30 + 60 * corner)),
+             spot.y + reach * math.sin(math.radians(30 + 60 * corner))) for corner in range(6)]
+
+
+def _ring(pen: Pen, box: tuple[int, int, int, int], radius: float, thick: float) -> None:
+    """The cursor round a box: a white outline between two dark hairlines."""
+    outer = pygame.Rect(box)
+    pen.draw(rect(INK, tuple(outer), radius=radius, width=thick + 2),
+             rect(CURSOR, tuple(outer.inflate(-2, -2)), radius=max(radius - 1, 0), width=thick))
+
+
+def _fill_of(painter: str) -> tuple[int, int, int]:
+    """The colour of what a painter draws, as far as it says one."""
+    kind, _, rest = painter.partition(":")
+    if kind == "letter":
+        rest = rest.partition(":")[2] or "black"
+    return PIECE_COLOURS.get(rest, (128, 128, 128))
 
 
 def _cells(scene: Scene) -> list[Spot]:
@@ -295,29 +397,13 @@ def _square(spot: Spot, unit: int) -> tuple[int, int, int, int]:
 
 
 def _cursor_thickness(unit: int) -> int:
-    """How thick the cursor's outline is: a sixteenth of a cell, from 4 to 8 pixels."""
-    return min(max(unit // 16, 4), 8)
+    """How thick the cursor's outline is: a twentieth of a cell, from 3 to 6 pixels."""
+    return min(max(unit // 20, 3), 6)
 
 
 def _tile_box(spot: Spot, scene: Scene) -> tuple[int, int, int, int]:
     width, height = scene.tile
     return (spot.x - width // 2, spot.y - height // 2, width, height)
-
-
-def _corners(surface: pygame.Surface, box: tuple[int, int, int, int],
-             colour: tuple[int, int, int], thick: int) -> None:
-    """A bracket at each corner of ``box``: how a pick is marked."""
-    left, top, width, height = box
-    arm = max(width // 4, 2 * thick)
-    for x, towards_x in ((left, 1), (left + width, -1)):
-        for y, towards_y in ((top, 1), (top + height, -1)):
-            across = pygame.Rect(min(x, x + towards_x * arm), min(y, y + towards_y * thick),
-                                 arm, thick)
-            down = pygame.Rect(min(x, x + towards_x * thick), min(y, y + towards_y * arm),
-                               thick, arm)
-            for bar in (across, down):
-                pygame.draw.rect(surface, (24, 24, 24), bar.inflate(2, 2))
-                pygame.draw.rect(surface, colour, bar)
 
 
 def _label_place(start: Spot, end: Spot, unit: int,
@@ -334,17 +420,26 @@ def _label_place(start: Spot, end: Spot, unit: int,
     return end.x + corner[0] * round(unit * 0.3), end.y + corner[1] * round(unit * 0.3)
 
 
-def _arrow(surface: pygame.Surface, start: Spot, end: Spot, unit: int) -> None:
-    """An arrow from one cell's centre to another's edge: how a movement is pointed at."""
+def _arrow(pen: Pen, start: Spot, end: Spot, unit: int) -> None:
+    """An arrow from one cell's centre to another's edge: how a movement is pointed at. It
+    is drawn twice, the dark one a little larger, so that it has an outline on any ground."""
     length = math.hypot(end.x - start.x, end.y - start.y)
     if length == 0:
         return
     along = ((end.x - start.x) / length, (end.y - start.y) / length)
     across = (-along[1], along[0])
-    head, half = unit * 0.34, unit * 0.2
-    tip = (end.x - along[0] * unit * 0.3, end.y - along[1] * unit * 0.3)
-    neck = (tip[0] - along[0] * head, tip[1] - along[1] * head)
-    pygame.draw.line(surface, CANDIDATE, (start.x, start.y), neck, max(unit // 8, 4))
-    pygame.draw.polygon(surface, CANDIDATE, [
-        tip, (neck[0] + across[0] * half, neck[1] + across[1] * half),
-        (neck[0] - across[0] * half, neck[1] - across[1] * half)])
+
+    def outline(grow: float) -> list[tuple[float, float]]:
+        shaft, head, half = unit * 0.055 + grow, unit * 0.32 + grow, unit * 0.17 + grow
+        short = unit * 0.3 - 1.6 * grow
+        tip = (end.x - along[0] * short, end.y - along[1] * short)
+        neck = (tip[0] - along[0] * (head + grow), tip[1] - along[1] * (head + grow))
+        tail = (start.x - along[0] * grow, start.y - along[1] * grow)
+        return [(tail[0] + across[0] * shaft, tail[1] + across[1] * shaft),
+                (neck[0] + across[0] * shaft, neck[1] + across[1] * shaft),
+                (neck[0] + across[0] * half, neck[1] + across[1] * half), tip,
+                (neck[0] - across[0] * half, neck[1] - across[1] * half),
+                (neck[0] - across[0] * shaft, neck[1] - across[1] * shaft),
+                (tail[0] - across[0] * shaft, tail[1] - across[1] * shaft)]
+
+    pen.draw(polygon(INK, outline(max(unit * 0.02, 1.5))), polygon(CANDIDATE, outline(0.0)))

@@ -9,7 +9,8 @@ description = "Classical board games as Gymnasium envs played with buttons, by p
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
 license = "GPL-3.0-or-later"
-license-files = ["LICENSE", "boardgames_gym/fonts/LICENSE-DejaVu"]
+license-files = ["LICENSE", "boardgames_gym/fonts/LICENSE-DejaVu",
+                 "boardgames_gym/fonts/AtkinsonHyperlegible-OFL.txt"]
 authors = [{ name = "Yann Harel" }]
 dependencies = [
     "gymnasium>=1.0",
@@ -32,7 +33,7 @@ Repository = "https://github.com/hyruuk/boardgames-gym"
 include = ["boardgames_gym*"]
 
 [tool.setuptools.package-data]
-boardgames_gym = ["fonts/*.ttf", "fonts/LICENSE-DejaVu", "games/*/packs/*.jsonl",
+boardgames_gym = ["fonts/*.ttf", "fonts/LICENSE-DejaVu", "fonts/*-OFL.txt", "games/*/packs/*.jsonl",
                   "games/*/packs/*.jsonl.gz", "games/*/packs/*.toml",
                   "games/*/assets/*/*.png", "games/*/assets/*/*.svg"]
 

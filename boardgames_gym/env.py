@@ -190,7 +190,8 @@ class BoardEnv(gymnasium.Env):
     :param on_wrong: what follows a wrong move or a wrong target: one of :data:`ON_WRONG`.
     :param yes_option: the option button that says yes to a ``judge`` problem, 1 or 2; the
         other one says no.
-    :param show_targets: whether what can be picked now is marked on the board.
+    :param show_targets: whether hints are marked on the board: the cells a picked piece can
+        go to, and, where most empty cells can be picked, the ones that cannot.
     :param show_last_move: whether the move played last is marked.
     :param option_labels: what the four option buttons are called on the participant's device.
     :param render_mode: None, or ``"rgb_array"`` for frames.
@@ -434,10 +435,12 @@ class BoardEnv(gymnasium.Env):
         spots = {spot.id for spot in layout.spots}
         with_cursor = episode.phase == "response" and self._format() in ("game", "play",
                                                                          "locate")
+        targets, blocked = self._hints(standing)
         return Scene(
             **scene, pieces=pieces, cursor=episode.cursor if with_cursor else None,
             picked=tuple(pick for pick in episode.picked if pick in spots),
-            targets=tuple(target for target in self._pointed_at() if target in spots),
+            pointed=tuple(target for target in self._pointed_at() if target in spots),
+            targets=tuple(target for target in targets if target in spots), blocked=blocked,
             last_move=tuple(episode.last_cells) if self._show_last_move else (),
             marks=self._marks(), options=self._options(), prompt=self._prompt(),
             banner=self._banner())
@@ -949,14 +952,33 @@ class BoardEnv(gymnasium.Env):
         return self._tree.targets(tuple(self._episode.picked))
 
     def _pointed_at(self) -> tuple[str, ...]:
-        """The targets marked on the board: what a problem points at (a ``locate`` problem's
-        target, a ``judge`` problem's marks), and what can be picked now when that is
-        shown."""
+        """What a problem points at on the board: a ``locate`` problem's target, a ``judge``
+        problem's marks."""
         problem = self._problem()
-        pointed: tuple[str, ...] = ()
-        if problem is not None and self._episode.previewed:
-            pointed = (problem.target,) if problem.format == "locate" else problem.marks
-        return pointed + (self._pickable() if self._show_targets else ())
+        if problem is None or not self._episode.previewed:
+            return ()
+        return (problem.target,) if problem.format == "locate" else problem.marks
+
+    def _hints(self, standing: Mapping[str, Any]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """What is marked of the picks that are open, when that is shown: the targets to
+        mark, and the empty cells that cannot be picked.
+
+        An empty cell that can be picked is marked; but where more than half of the empty
+        cells can be picked, the ones that cannot are marked instead, since those few are the
+        news (a point of a Go board where no stone may be put). A cell with a piece on it is
+        marked once something is picked (a piece to take), and not before: a mark on every
+        piece that can move says little."""
+        pickable = self._pickable() if self._show_targets else ()
+        if not pickable:
+            return (), ()
+        empty = [cell.id for cell in self._board.cells if cell.id not in standing]
+        open_cells = set(pickable).intersection(empty)
+        most_are_open = 2 * len(open_cells) > len(empty)
+        blocked = tuple(cell for cell in empty if cell not in open_cells) if most_are_open else ()
+        marked = tuple(target for target in pickable
+                       if (target in standing and self._episode.picked)
+                       or (target in open_cells and not most_are_open))
+        return marked, blocked
 
     def _marks(self) -> tuple[tuple[str, tuple[str, ...], str], ...]:
         """The moves pointed at: a ``choice`` problem's candidates, each with its button's
@@ -1039,7 +1061,7 @@ class BoardEnv(gymnasium.Env):
         scene = self.contents()
         pointed = [cell for _, marked, _ in scene.marks for cell in marked]
         for plane, marked in enumerate(([scene.cursor] if scene.cursor else [], episode.picked,
-                                        [*scene.targets, *pointed, *self._pickable()],
+                                        [*scene.pointed, *pointed, *self._pickable()],
                                         episode.last_cells)):
             for target in marked:
                 if target in cells:

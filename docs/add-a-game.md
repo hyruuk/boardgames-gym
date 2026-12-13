@@ -63,6 +63,22 @@ Read the [rules for changing this repository](../AGENTS.md) first. They are shor
 | A board seen from the other side by the second player | `Board(flip_for=(1,))` |
 | A rule that looks at the past (a repetition) | Keep the past in the state |
 
+## What the core draws
+
+A game draws nothing. The core draws every game the same way, from `board()` and `pieces(state)`.
+
+| On the screen | What it shows |
+|---|---|
+| A white ring | The cursor |
+| A yellow square under a piece; on a board of lines, a yellow ring | What is picked so far |
+| A blue tint on a cell; on a board of lines, a small ring on the stone | The move played last |
+| An amber ring | The cell a problem points at |
+| Amber arrows and badges | The candidates of a choice, each with the name of its button |
+| A grey dot, a grey ring | With `show_targets`: a cell the picked piece can go to, a piece it can take |
+| A small red cross | With `show_targets`: an empty cell that cannot be picked, on a board where most can be (a point of a Go board where no stone may be put) |
+
+The last two rows follow from `legal_moves` and `picks`. A game writes nothing for them.
+
 ## Traps
 
 - **A set has no order.** `for move in moves_set` gives another order in another process. Build lists, or sort.

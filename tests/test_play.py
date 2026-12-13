@@ -54,6 +54,16 @@ def test_the_menu_offers_every_env_and_the_rows_follow_from_what_is_chosen():
     assert row(menu, "rule:gravity").shown == "on" and row(menu, "rule:rows").shown == "6"
 
 
+def test_a_rule_starts_on_what_the_env_plays_with():
+    go = StartMenu({"game": "Go-v0"})
+    assert (row(go, "rule:size").shown, row(go, "rule:komi").shown) == ("9", "7.5")
+    assert go.setup().arguments["size"] == 9
+    capture = StartMenu({"game": "CaptureGo-v0"})
+    assert (row(capture, "rule:size").shown, row(capture, "rule:capture_win").shown) == (
+        "7", "1")
+    assert StartMenu({"game": "Go-v0", "rule:size": 13}).setup().arguments["size"] == 13
+
+
 def test_moving_and_changing_go_round_and_keep_the_position():
     menu = StartMenu({"game": "TicTacToe-v0"})
     menu.move(-1)
