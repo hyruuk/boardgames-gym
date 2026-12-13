@@ -39,6 +39,7 @@ from typing import TYPE_CHECKING, Any
 
 import chess
 
+from boardgames_gym.bots import Unavailable
 from boardgames_gym.core.rng import Draws
 
 if TYPE_CHECKING:
@@ -72,7 +73,7 @@ def found(given: str | Sequence[str] | None = None) -> list[str]:
     ``BOARDGAMES_STOCKFISH`` holds (a program, with arguments if it takes some), else the
     ``stockfish`` found where programs are.
 
-    :raises ValueError: no such program is on this computer.
+    :raises Unavailable: no such program is on this computer.
     """
     if given is not None and not isinstance(given, str):
         return list(given)
@@ -80,7 +81,7 @@ def found(given: str | Sequence[str] | None = None) -> list[str]:
     command = shlex.split(named, posix=os.name != "nt") or [""]
     program = shutil.which(command[0].strip('"'))
     if program is None:
-        raise ValueError(
+        raise Unavailable(
             f"stockfish: no program {command[0]!r} on this computer. Install Stockfish "
             f"(brew install stockfish, apt install stockfish, or "
             f"https://stockfishchess.org/download), or give its path in the variable "

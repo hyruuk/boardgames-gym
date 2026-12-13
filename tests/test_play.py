@@ -54,11 +54,14 @@ def test_the_menu_offers_every_env_and_the_rows_follow_from_what_is_chosen():
     assert row(menu, "rule:gravity").shown == "on" and row(menu, "rule:rows").shown == "6"
 
 
-def test_a_game_offers_opponents_of_its_own_and_starts_on_the_middle_one():
+def test_a_game_offers_opponents_of_its_own_and_starts_on_the_middle_one(monkeypatch):
+    monkeypatch.setenv("BOARDGAMES_KATAGO", "no-such-katago")   # as on a computer with none
     go = StartMenu({"game": "Go-v0"})
-    assert row(go, "opponent").values == ("random", "greedy", "mcts?playouts=300",
-                                          "mcts?playouts=1000", "mcts?playouts=3000")
-    assert row(go, "opponent").shown == "mcts?playouts=300"
+    assert row(go, "opponent").values[:4] == ("random", "greedy", "mcts?playouts=300",
+                                              "mcts?playouts=1000")
+    assert row(go, "opponent").values[4:] == tuple(
+        f"katago?rank={rank}" for rank in ("20k", "15k", "10k", "5k", "1d"))
+    assert row(go, "opponent").shown == "mcts?playouts=1000"    # the nearest that can play
     assert row(go, "rule:remove_dead").shown == "on"
     assert row(StartMenu({"game": "ConnectFour-v0"}), "opponent").shown == "alphabeta?depth=2"
     kept = StartMenu({"game": "Go-v0", "opponent": "mcts?playouts=1000"})

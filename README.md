@@ -66,7 +66,7 @@ print(info["outcome"], info["reason"])
 
 Problems are played the same way: `gymnasium.make("ConnectFour-v0", problems="connectfour", response_seconds=10)`, and `reset(seed=s)` plays the pack's problem at place `s`.
 
-The opponent is `random`, `greedy`, `alphabeta?depth=N` or `mcts?playouts=N`. Go has a `greedy` and an `mcts` of its own, which pass and count. Chess also has `stockfish?elo=N`, from 0 to 3000 Elo, on a computer that has [Stockfish](https://stockfishchess.org): [docs/bots.md](docs/bots.md).
+The opponent is `random`, `greedy`, `alphabeta?depth=N` or `mcts?playouts=N`. Go has a `greedy` and an `mcts` of its own, which pass and count. On a computer that has the engine, chess also has `stockfish?elo=N`, from 0 to 3000 Elo ([Stockfish](https://stockfishchess.org)), and Go has `katago?rank=R`, which plays as people from 20 kyu to 9 dan play ([KataGo](https://github.com/lightvector/KataGo)): [docs/bots.md](docs/bots.md).
 
 An action is twelve buttons, each held or not during the tick:
 

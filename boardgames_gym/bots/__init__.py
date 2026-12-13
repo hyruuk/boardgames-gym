@@ -17,6 +17,12 @@ from typing import Protocol
 from ..game import Game, State
 
 
+class Unavailable(ValueError):
+    """A bot cannot be made here: its moves come from a program, or from a file, that is not
+    on this computer, or it does not play the game by these rules. The message says which,
+    and how to get what is missing."""
+
+
 class Bot(Protocol):
     """A player that is not the participant."""
 

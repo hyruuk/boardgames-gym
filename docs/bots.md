@@ -70,7 +70,33 @@ So a game against them ends with two passes and a count. Over games of 9 lines, 
 | `mcts?playouts=300` against `greedy` | 19 to 1 of 20 | 0.2 s |
 | `mcts?playouts=1000` against `mcts?playouts=300` | 11 to 1 of 12 | 0.6 s |
 
-With 300 playouts `mcts` takes 0.05 s a move on 7 lines (at 100 playouts), 0.5 s on 13 and 1.5 s on 19. They play like beginners who know the rules well. A stronger opponent needs an engine.
+With 300 playouts `mcts` takes 0.05 s a move on 7 lines (at 100 playouts), 0.5 s on 13 and 1.5 s on 19. They play like beginners who know the rules well. A stronger opponent is KataGo, below.
+
+## KataGo, at a person's rank
+
+`katago?rank=R` plays Go as people of a rank play: from `20k` (20 kyu, a beginner) to `1k`, then from `1d` to `9d`. It uses [KataGo](https://github.com/lightvector/KataGo), a free Go engine (MIT licence), with the network that KataGo's author trained on games between people. Neither is part of this package.
+
+1. Install KataGo: `brew install katago` on macOS, or a download from [its releases](https://github.com/lightvector/KataGo/releases).
+2. Fetch the network (99 MB): `python -m boardgames_gym.games.go.katago`. The command puts the file where the bot looks for it, and checks its hash.
+3. If KataGo is not where programs are found, put its path in the variable `BOARDGAMES_KATAGO`. If the network is in another place, put its path in `BOARDGAMES_KATAGO_NETWORK`.
+4. Make the env: `gymnasium.make("Go-v0", opponent="katago?rank=10k")`.
+
+For each move the network says how likely a player of the rank is to play on each point, and a move is drawn that way from the bot's seed: 30 ms a move on a Mac with an M4, and a second for the first move. The same position and seed give the same move on the same computer. On another computer the network's numbers can differ in their last digits, and a move then differs once in a great many. `env.provenance()["opponent"]["program"]` gives KataGo's version and the hashes of its file and of the network.
+
+The network was trained on full boards, and it does not end a game well on a small one: it would fill its own eyes before it passed. So the bot ends a game by the rules of Go's own bots: no stone in an eye of its own, none that stands with one liberty and takes nothing, and a pass when no other move is left, when the other side has passed and the game is settled or the count is its own, and first when the game is settled and the count is its own.
+
+The ranks are those of the people whose games the network learned from, on 19 lines. On smaller boards nobody has measured them against people. Against Go's own bots, on 9 lines:
+
+| Match | Wins |
+|---|---|
+| `katago?rank=20k` against `greedy` | 19 to 1 of 20 |
+| `katago?rank=20k` against `mcts?playouts=300` | 8 to 12 of 20 |
+| `katago?rank=10k` against `katago?rank=20k` | 19 to 1 of 20 |
+| `katago?rank=10k` against `mcts?playouts=1000` | 9 to 7 of 16 |
+| `katago?rank=1d` against `katago?rank=10k` | 18 to 2 of 20 |
+| `katago?rank=1d` against `mcts?playouts=1000` | 15 to 1 of 16 |
+
+KataGo does not play capture-go. The release that gives the network states no licence for it other than the one of KataGo's repository.
 
 ## When a bot's move is played
 

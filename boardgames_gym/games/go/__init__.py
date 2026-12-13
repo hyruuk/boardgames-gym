@@ -34,6 +34,7 @@ from dataclasses import dataclass, replace
 
 from boardgames_gym.game import (Board, Cell, Game, Result, Tile, register_env, register_game)
 from boardgames_gym.games.go.bots import EasyBot, SearchBot
+from boardgames_gym.games.go.katago import KataGo
 from boardgames_gym.games.go.playout import Points, Position, settled
 
 #: The columns' letters: a Go board has no ``i``.
@@ -89,9 +90,10 @@ class Go(Game):
     piece_codes = {"X": "stone:black", "O": "stone:white"}
     menu = {"size": (5, 7, 9, 13, 19), "komi": (0.5, 5.5, 6.5, 7.5),
             "capture_win": (None, 1, 3, 5), "remove_dead": (True, False)}
-    bots = {"greedy": lambda game: EasyBot(), "mcts": SearchBot}
+    bots = {"greedy": lambda game: EasyBot(), "mcts": SearchBot, "katago": KataGo}
     opponents = ("random", "greedy", "mcts?playouts=300", "mcts?playouts=1000",
-                 "mcts?playouts=3000")
+                 "katago?rank=20k", "katago?rank=15k", "katago?rank=10k", "katago?rank=5k",
+                 "katago?rank=1d")
     judgements = {"capture_in_1": "Can {side} capture a stone with one move?",
                   "atari": "Can a stone of {side} be captured with one move?"}
 

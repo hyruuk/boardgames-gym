@@ -17,6 +17,7 @@ from collections.abc import Callable
 
 import numpy as np
 
+from ..bots import Unavailable
 from ..bots.registry import GENERIC_BOTS, resolve
 from ..bots.registry import make as make_bot
 from ..core.buttons import BUTTON_COUNT
@@ -290,12 +291,16 @@ def check_judgements(env_id: str) -> None:
 
 def check_bots(env_id: str) -> None:
     """Each bot the game can be played against answers a legal move, the same for the same
-    state and seed."""
+    state and seed. A bot that cannot be made here is left out: one that needs a program
+    this computer does not have, or that does not play by these rules."""
     for game, state, move in _playouts(env_id):
         if move is None or game.to_move(state) == CHANCE:
             continue
         for name in sorted({*GENERIC_BOTS, *game.bots}):
-            bot = make_bot(resolve(name, game), game)
+            try:
+                bot = make_bot(resolve(name, game), game)
+            except Unavailable:
+                continue
             chosen = bot.choose(game, state, 7)
             assert chosen in game.legal_moves(state), (
                 f"bot {name!r} answered {chosen!r} in {game.encode(state)!r}")

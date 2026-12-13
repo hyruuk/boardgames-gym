@@ -2,7 +2,6 @@
 the env says of it. A stand-in program plays the engine, so that the tests need none; the
 tests of Stockfish itself run where it is installed."""
 
-import shutil
 import sys
 from pathlib import Path
 
@@ -22,8 +21,18 @@ STAND_IN = [sys.executable, str(Path(__file__).with_name("standin_engine.py"))]
 CHESS = make_game("chess")
 #: White mates with the queen on h7, and can also take a pawn or do nothing much.
 MATE_IN_ONE = "6k1/5ppp/8/6N1/8/8/8/3Q2K1 w - - 0 1"
-needs_stockfish = pytest.mark.skipif(shutil.which("stockfish") is None,
-                                     reason="Stockfish is not on this computer")
+
+
+def there() -> bool:
+    """Whether Stockfish is on this computer."""
+    try:
+        found()
+    except ValueError:
+        return False
+    return True
+
+
+needs_stockfish = pytest.mark.skipif(not there(), reason="Stockfish is not on this computer")
 
 
 @pytest.fixture
