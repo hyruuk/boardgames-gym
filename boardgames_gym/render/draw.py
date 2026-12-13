@@ -196,6 +196,7 @@ class Painter:
                 # Inside the cursor's outline, which is often on the same cell.
                 inside = pygame.Rect(_square(spot, unit)).inflate(-2 * thick - 4, -2 * thick - 4)
                 _corners(surface, tuple(inside), PICKED, thick)
+        corners: dict[tuple[int, int], set[tuple[int, int]]] = {}
         for kind, cells, label in scene.marks:
             ends = _named(scene, cells)
             if not ends:
@@ -203,9 +204,7 @@ class Painter:
             where, radius = (ends[-1].x, ends[-1].y), 0.3
             if kind == "arrow" and len(ends) == 2:
                 _arrow(surface, ends[0], ends[1], unit)
-                # In a corner of the cell the arrow points at, so that what stands there and
-                # the arrow itself stay in sight.
-                where = (ends[1].x + round(unit * 0.3), ends[1].y - round(unit * 0.3))
+                where = _label_place(ends[0], ends[1], unit, corners)
                 radius = 0.2
             pygame.draw.circle(surface, CANDIDATE, where, round(unit * radius))
             pygame.draw.circle(surface, (24, 24, 24), where, round(unit * radius),
@@ -319,6 +318,20 @@ def _corners(surface: pygame.Surface, box: tuple[int, int, int, int],
             for bar in (across, down):
                 pygame.draw.rect(surface, (24, 24, 24), bar.inflate(2, 2))
                 pygame.draw.rect(surface, colour, bar)
+
+
+def _label_place(start: Spot, end: Spot, unit: int,
+                 taken: dict[tuple[int, int], set[tuple[int, int]]]) -> tuple[int, int]:
+    """Where an arrow's label goes: a corner of the cell it points at, on the side it comes
+    from, so that the label is by its own arrow's head when two arrows point at one cell, and
+    what stands on the cell stays in sight. ``taken`` holds the corners given so far; an
+    arrow whose corner is taken gets another."""
+    side = -1 if end.x > start.x else 1
+    used = taken.setdefault((end.x, end.y), set())
+    corner = next((corner for corner in ((side, -1), (side, 1), (-side, -1), (-side, 1))
+                   if corner not in used), (side, -1))
+    used.add(corner)
+    return end.x + corner[0] * round(unit * 0.3), end.y + corner[1] * round(unit * 0.3)
 
 
 def _arrow(surface: pygame.Surface, start: Spot, end: Spot, unit: int) -> None:

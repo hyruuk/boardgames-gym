@@ -340,7 +340,7 @@ def test_the_packs_are_written_with_their_report_and_every_trial_is_proved(tmp_p
     for path, pack in zip(written, result.packs):
         assert load(path).problems == pack.problems
         assert prove("ConnectFour-v0", str(path), every=True) == 12
-    report = written[-1].read_text()
+    report = written[-1].read_text(encoding="utf-8")
     assert report == result.report() and report.startswith("# connectfour-win-block\n")
     for words in ("2 runs of 12 trials for `ConnectFour-v0`: 2 cells of 12 trials.",
                   "| win | 24 | 12 |", "- discs: 0.", "(0.3 allowed)",

@@ -81,3 +81,22 @@ def test_a_sprite_is_refused_when_its_game_has_no_such_picture_and_drawn_when_it
     with_king = dataclasses.replace(bare, pieces=(("e1", "sprite:chess/wK", 1),))
     painter = Painter()
     assert not np.array_equal(painter.frame(with_king), painter.frame(bare))
+
+
+def test_arrows_to_one_cell_have_their_labels_in_corners_of_their_own():
+    from boardgames_gym.render.draw import _label_place
+    from boardgames_gym.render.layout import Spot
+
+    def spot(x: int, y: int) -> Spot:
+        return Spot(f"{x},{y}", "cell", x, y)
+
+    taken: dict = {}
+    target = spot(300, 300)
+    from_left = _label_place(spot(100, 300), target, 100, taken)
+    from_right = _label_place(spot(500, 300), target, 100, taken)
+    assert from_left == (270, 270) and from_right == (330, 270)    # each over its own head
+    again_from_left = _label_place(spot(200, 300), target, 100, taken)
+    assert again_from_left == (270, 330)                           # the corner was taken
+    from_below = _label_place(spot(300, 500), target, 100, taken)
+    assert from_below == (330, 330)
+    assert _label_place(spot(100, 300), spot(300, 100), 100, taken) == (270, 70)   # elsewhere

@@ -132,6 +132,17 @@ class Problem:
             return "a locate problem needs a target"
         return ""
 
+    @property
+    def asked(self) -> int:
+        """How many times the participant answers: each of their moves of a ``play`` line,
+        once otherwise."""
+        return (len(self.line) + 1) // 2 if self.format == "play" else 1
+
+    @property
+    def scripted(self) -> int:
+        """How many moves the script plays: the setup, and its answers in a ``play`` line."""
+        return len(self.setup) + (len(self.line) // 2 if self.format == "play" else 0)
+
     def record(self) -> dict[str, Any]:
         """The problem as plain data, with only what differs from a bare problem of its
         format: what :func:`problem_from` takes back, and what a file holds."""

@@ -437,13 +437,35 @@ def test_with_attempt_seconds_an_attempt_lasts_as_long_whenever_it_is_answered()
     free = env()                                    # without it, the answer ends the attempt
     assert len(ticks_of(free, 2, at=1)) < len(ticks_of(free, 2, at=8)) < len(ticks_of(free, None))
     assert "rest" not in ticks_of(free, None)
-    short = env(attempt_seconds=0.5)                # too short for the window: no rest
-    assert ticks_of(short, None) == ticks_of(free, None)
-    assert len(ticks_of(short, 2, at=0)) == 3 + 5
+
+
+def test_an_attempt_time_that_a_problem_can_outlast_is_refused():
+    def env(problems, **arguments):
+        return make("TicTacToe-v0", problems=problems, **arguments)
+
+    with pytest.raises(ValueError, match=r"attempt_seconds 1.1: problem 'choice' can take "
+                                         r"1.2 s \(its preview, 0 moves of the script, 1 "
+                                         r"answers of 1 s and the feedback\)"):
+        env([CHOICE], response_seconds=1.0, feedback_seconds=0.2, attempt_seconds=1.1)
+    env([CHOICE], response_seconds=1.0, feedback_seconds=0.2, attempt_seconds=1.2)
+    # A setup move and a line of three: two moves of the script, two answers.
+    longer = [AFTER_A_MOVE, FORK]
+    with pytest.raises(ValueError, match="problem 'fork' can take 2.4 s .* 1 moves of the "
+                                         "script, 2 answers of 1 s"):
+        env(longer, response_seconds=1.0, reply_seconds=0.2, feedback_seconds=0.2,
+            attempt_seconds=2.3)
+    env(longer, response_seconds=1.0, reply_seconds=0.2, feedback_seconds=0.2,
+        attempt_seconds=2.4)
+    with pytest.raises(ValueError, match="attempt_seconds needs a time to answer in"):
+        env([CHOICE], attempt_seconds=5.0)
+    timed = {**CHOICE, "time_limit": 3.0}           # a problem's own limit counts
+    with pytest.raises(ValueError, match="problem 'choice' can take 4 s"):
+        env([timed], feedback_seconds=1.0, attempt_seconds=3.5)
+    env([timed], feedback_seconds=1.0, attempt_seconds=4.0)
 
 
 def test_the_rest_of_an_attempts_time_shows_the_cross_and_takes_no_answer():
-    env = attempt(CHOICE, attempt_seconds=2.0, feedback_seconds=0.0)
+    env = attempt(CHOICE, attempt_seconds=2.0, response_seconds=1.5, feedback_seconds=0.0)
     press(env, "option2")
     assert (env.sample()["phase"], env.sample()["outcome"]) == ("rest", "passed")
     assert env.contents().overlay == "fixation" and env.answers() == []

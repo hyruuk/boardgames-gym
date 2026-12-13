@@ -20,6 +20,7 @@ from ..core.rng import Draws, mix
 from ..env import BoardEnv
 from ..game import envs, make_game
 from ..problems.files import packs_for
+from ..problems.model import Pack
 
 #: Episodes a digest plays, and the ticks each lasts at most.
 EPISODES, TICKS = 3, 600
@@ -39,6 +40,14 @@ def make(env_id: str, **arguments) -> BoardEnv:
     return BoardEnv(game, **{**rules, **arguments})
 
 
+def attempt_seconds(pack: Pack, response: float, other: float) -> float:
+    """A length for the attempts at ``pack``'s problems that the longest of them fits in,
+    when the time to answer is ``response`` seconds and the preview, each move of the script
+    and the feedback take ``other`` seconds at most."""
+    return max(problem.asked * response + (problem.scripted + 2) * other
+               for problem in pack.problems) + 0.25
+
+
 def digest(env_id: str) -> str:
     """The SHA-256 of what a few episodes of random presses give, games first, then attempts
     at the problems of each of the game's packs: every tick's sample, observation and scene,
@@ -48,8 +57,9 @@ def digest(env_id: str) -> str:
     game, rules = envs()[env_id]
     envs_to_play = [make(env_id, side="random", **timing)]
     envs_to_play += [make(env_id, problems=name, order="shuffle", preview_seconds=0.05,
-                          response_seconds=2.0, attempt_seconds=2.3, **timing)
-                     for name in packs_for(make_game(game, **rules))]
+                          response_seconds=2.0, attempt_seconds=attempt_seconds(pack, 2.0, 0.05),
+                          **timing)
+                     for name, pack in packs_for(make_game(game, **rules)).items()]
     for env in envs_to_play:
         for episode in range(EPISODES):
             seed = mix(zlib.crc32(env_id.encode()), episode)

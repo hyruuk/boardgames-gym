@@ -183,8 +183,9 @@ class BoardEnv(gymnasium.Env):
     :param feedback_seconds: how long the result stays on the screen before the episode ends.
     :param attempt_seconds: how long an attempt at a problem lasts from the end of its
         fixation, whenever it is answered: the cross is shown for what is left once the
-        feedback is over. An attempt that takes longer ends when it is over. None for an
-        attempt that ends with its feedback.
+        feedback is over. It has to hold the longest course a problem of the pack can
+        take: its preview, the script's moves, the time to answer each time the participant
+        is asked, the feedback. None for an attempt that ends with its feedback.
     :param feedback: what an attempt's feedback shows: one of :data:`FEEDBACKS`.
     :param on_wrong: what follows a wrong move or a wrong target: one of :data:`ON_WRONG`.
     :param yes_option: the option button that says yes to a ``judge`` problem, 1 or 2; the
@@ -259,6 +260,7 @@ class BoardEnv(gymnasium.Env):
                 raise ValueError("attempt_seconds is for problems: a game lasts as long as "
                                  "it is played")
             self._attempt_ticks = max(self._ticks("attempt_seconds", attempt_seconds), 1)
+            self._check_the_attempts_fit()
         self._repeat_delay = self._ticks("repeat_delay_seconds", repeat_delay_seconds)
         self._repeat_interval = self._ticks("repeat_interval_seconds", repeat_interval_seconds)
         self._show_targets, self._show_last_move = bool(show_targets), bool(show_last_move)
@@ -850,6 +852,25 @@ class BoardEnv(gymnasium.Env):
         self._episode.outcome, self._episode.reason = outcome, reason
         self._enter("feedback" if self._feedback_ticks else self._rest_or_done())
         return 1.0 if outcome == "passed" else 0.0
+
+    def _check_the_attempts_fit(self) -> None:
+        """:raises ValueError: a problem of the pack can take longer than
+            ``attempt_seconds``, or as long as it likes."""
+        for problem in self._pack.problems:
+            limit = self._response_ticks
+            if problem.time_limit is not None:
+                limit = max(round(problem.time_limit * self._fps), 1)
+            if not limit:
+                raise ValueError("attempt_seconds needs a time to answer in: "
+                                 "response_seconds, or each problem's own time_limit")
+            longest = (self._preview_ticks + problem.scripted * self._reply_ticks
+                       + problem.asked * limit + self._feedback_ticks)
+            if longest > self._attempt_ticks:
+                raise ValueError(
+                    f"attempt_seconds {self._attempt_ticks / self._fps:g}: problem "
+                    f"{problem.id!r} can take {longest / self._fps:g} s (its preview, "
+                    f"{problem.scripted} moves of the script, {problem.asked} answers of "
+                    f"{limit / self._fps:g} s and the feedback); give at least that")
 
     def _rest_or_done(self) -> str:
         """The phase that follows an attempt's feedback: the rest of its time, when it has

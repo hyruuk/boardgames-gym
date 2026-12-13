@@ -29,6 +29,7 @@ from ..render.draw import check_painter
 from ..render.layout import FRAME_SIZE, make_layout
 from ..wrappers import MoveActions
 from .digest import digest, presses
+from .digest import attempt_seconds
 from .digest import make as make_env
 
 #: Playouts a check plays, and the moves it looks at in all of them together.
@@ -364,9 +365,10 @@ def check_savestate(env_id: str) -> None:
     timing = {"fixation_seconds": 0.1, "reply_seconds": 0.1, "feedback_seconds": 0.1,
               "render_mode": "rgb_array"}
     _check_savestate(env_id, {"side": "random", **timing})
-    for name in packs_for(_game(env_id)):
+    for name, pack in packs_for(_game(env_id)).items():
         _check_savestate(env_id, {"problems": name, "order": "shuffle", "preview_seconds": 0.1,
-                                  "response_seconds": 3.0, "attempt_seconds": 3.5, **timing})
+                                  "response_seconds": 3.0,
+                                  "attempt_seconds": attempt_seconds(pack, 3.0, 0.1), **timing})
 
 
 def _check_savestate(env_id: str, arguments: dict) -> None:
