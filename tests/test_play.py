@@ -54,6 +54,17 @@ def test_the_menu_offers_every_env_and_the_rows_follow_from_what_is_chosen():
     assert row(menu, "rule:gravity").shown == "on" and row(menu, "rule:rows").shown == "6"
 
 
+def test_a_game_offers_opponents_of_its_own_and_starts_on_the_middle_one():
+    go = StartMenu({"game": "Go-v0"})
+    assert row(go, "opponent").values == ("random", "greedy", "mcts?playouts=300",
+                                          "mcts?playouts=1000", "mcts?playouts=3000")
+    assert row(go, "opponent").shown == "mcts?playouts=300"
+    assert row(go, "rule:remove_dead").shown == "on"
+    assert row(StartMenu({"game": "ConnectFour-v0"}), "opponent").shown == "alphabeta?depth=2"
+    kept = StartMenu({"game": "Go-v0", "opponent": "mcts?playouts=1000"})
+    assert kept.setup().arguments["opponent"] == "mcts?playouts=1000"
+
+
 def test_a_rule_starts_on_what_the_env_plays_with():
     go = StartMenu({"game": "Go-v0"})
     assert (row(go, "rule:size").shown, row(go, "rule:komi").shown) == ("9", "7.5")
@@ -123,8 +134,8 @@ def test_what_is_chosen_is_kept_as_plain_data_and_taken_back():
     assert kept["fixation"] == [1.0, 3.0] and "no such row" not in kept
     assert StartMenu(kept).setup() == menu.setup()
     # A choice that is no longer offered falls back on the row's default.
-    assert row(StartMenu({"game": "Chess-v0", "opponent": "nobody"}), "opponent").value == (
-        "alphabeta?depth=2")
+    assert row(StartMenu({"game": "ConnectFour-v0", "opponent": "nobody"}),
+               "opponent").value == "alphabeta?depth=2"
 
 
 def test_settings_are_written_and_read_and_a_broken_file_is_said_and_left(tmp_path, capsys):

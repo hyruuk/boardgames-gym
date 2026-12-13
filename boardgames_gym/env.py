@@ -47,7 +47,7 @@ from .bots.registry import DEFAULT_BOT, make, resolve
 from .bots.worker import Worker
 from .core.buttons import (BACK, BUTTON_COUNT, BUTTONS, DIRECTIONS, NEXT, OPTIONS, SELECT,
                            Buttons)
-from .core.picks import PickTree, Selection, middle, pick_tree, reading_order
+from .core.picks import PickTree, Selection, by_option, middle, pick_tree, reading_order
 from .core.rng import Draws, mix
 from .game import CHANCE, Game, as_piece, changed_cells, grid_shape, make_game
 from .problems.files import CHECKED_WHOLE, find
@@ -92,6 +92,8 @@ class _Episode:
     :ivar limit_ticks: ticks a response window stays open for at most; 0 for no limit.
     :ivar reply: the move that waits to be played, who plays it and the tick it is played on.
     :ivar last_cells: the cells of the move played last.
+    :ivar last_said: who played the last move and what it was, when it was not the
+        participant's and left no mark on the board (``white: pass``).
     :ivar move: the moves played on the latest tick, a space between them.
     :ivar problem: the place in the pack of the problem attempted; -1 in a game.
     :ivar place: where the episode is in the order of the pack's problems; -1 in a game.
@@ -121,6 +123,7 @@ class _Episode:
     reply_by: str = ""
     reply_at: int = 0
     last_cells: list[str] = field(default_factory=list)
+    last_said: str = ""
     move: str = ""
     move_by: str = ""
     events: list[str] = field(default_factory=list)
@@ -277,6 +280,8 @@ class BoardEnv(gymnasium.Env):
         self._layouts: dict[bool, Layout] = {}
         self._painter = None
         self._drawn: tuple[Scene, np.ndarray] | None = None
+        # The words of the "sure?" that is asked now, with the state and the move they are of.
+        self._asked: tuple[Any, str, str] | None = None
         self.action_space = gymnasium.spaces.MultiBinary(BUTTON_COUNT)
         self.observation_space = gymnasium.spaces.Dict({
             "board": self._game.observation_space(),
@@ -442,8 +447,8 @@ class BoardEnv(gymnasium.Env):
             pointed=tuple(target for target in self._pointed_at() if target in spots),
             targets=tuple(target for target in targets if target in spots), blocked=blocked,
             last_move=tuple(episode.last_cells) if self._show_last_move else (),
-            marks=self._marks(), options=self._options(), prompt=self._prompt(),
-            banner=self._banner())
+            counted=self._counted(), marks=self._marks(), options=self._options(),
+            keys=self._keys(), prompt=self._prompt(), banner=self._banner())
 
     def sample(self) -> dict[str, Any]:
         """The state to log for analysis, after the latest ``reset`` or ``step``: each of
@@ -487,7 +492,7 @@ class BoardEnv(gymnasium.Env):
             "game": self._game.name, "rules": self._game.describe(), "fps": self._fps,
             "buttons": list(BUTTONS),
             "side": "random" if self._side is None else self._game.player_names[self._side],
-            "opponent": self._opponent.record(),
+            "opponent": self._opponent_record(),
             "replay": ("seed and actions" if self._opponent.deterministic
                        else "seed, actions and returned moves"),
             "problems": None if pack is None else {
@@ -503,6 +508,15 @@ class BoardEnv(gymnasium.Env):
             "show_targets": self._show_targets, "show_last_move": self._show_last_move,
             "option_labels": list(self._option_labels), "render_size": list(self._size),
         }
+
+    def _opponent_record(self) -> dict[str, Any]:
+        """The opponent's spec, taken apart; and, for a bot whose moves come from a program
+        outside this package, what the bot says of that program (its name, its hash)."""
+        record = self._opponent.record()
+        about = getattr(self._bot, "about", None)
+        if about is not None and self._pack is None:
+            record["program"] = about()
+        return record
 
     # ---- for agents: what can be answered, and the buttons that answer it --------------
 
@@ -752,6 +766,11 @@ class BoardEnv(gymnasium.Env):
         # The cells picked to play it; for a move picked by a zone or a tile, the cells it
         # changed.
         episode.last_cells = picked or list(changed_cells(self._game, self._state, move))
+        episode.last_said = ""
+        mover = self._game.to_move(self._state)
+        if not episode.last_cells and by not in ("participant", "chance") and mover is not None:
+            episode.last_said = (f"{self._game.player_names[mover]}: "
+                                 f"{self._game.move_label(self._state, move)}")
         self._state = self._game.apply(self._state, move)
         episode.moves.append(move)
         episode.movers.append(by)
@@ -1016,6 +1035,31 @@ class BoardEnv(gymnasium.Env):
         return tuple(Option(self._option_labels[place], labels[choice], choice == episode.focus)
                      for place, choice in enumerate(choices[:4]))
 
+    def _keys(self) -> tuple[tuple[str, str], ...]:
+        """The tiles an option button picks now, each with the name of its button."""
+        episode = self._episode
+        if (episode.phase != "response" or episode.asking is not None
+                or self._format() not in ("game", "play")):
+            return ()
+        tiles = {tile.id for tile in self._board.tiles}
+        return tuple((target, self._option_labels[place])
+                     for place, target in enumerate(by_option(self._pickable(), self._board))
+                     if target in tiles)
+
+    def _counted(self) -> tuple[tuple[str, str], ...]:
+        """The cells the game says count for a side, each with that side's painter."""
+        counted = self._game.counted(self._state, self._episode.asking)
+        return tuple((cell.id, self._painters[counted[cell.id]])
+                     for cell in self._board.cells if cell.id in counted)
+
+    def _question(self) -> str:
+        """The words of the "sure?" that is asked now. A game may count to find them, so
+        they are worked out once for a state and a move."""
+        move = self._episode.asking
+        if self._asked is None or self._asked[0] is not self._state or self._asked[1] != move:
+            self._asked = (self._state, move, self._game.question(self._state, move))
+        return self._asked[2]
+
     def _prompt(self) -> str:
         problem = self._problem()
         if problem is not None and problem.prompt:
@@ -1030,12 +1074,14 @@ class BoardEnv(gymnasium.Env):
         to_move = f"{self._game.player_names[mover]} to move"
         if problem is not None and problem.format == "choice":
             return f"{to_move}: which move?"
+        if self._episode.last_said:
+            return f"{self._episode.last_said}. {to_move}"
         return to_move
 
     def _banner(self) -> str:
         episode, names = self._episode, self._game.player_names
         if episode.asking is not None:
-            return f"{self._game.move_label(self._state, episode.asking)}?"
+            return self._question()
         if episode.phase == "reply" and episode.reply_by == "forced":
             return f"no choice: {self._game.move_label(self._state, episode.reply)}"
         if not episode.outcome:
@@ -1068,7 +1114,7 @@ class BoardEnv(gymnasium.Env):
                     marks[plane, cells.index(target)] = 1
         mover = self._game.to_move(self._state)
         options = np.zeros(4, np.int8)
-        live = len(scene.options)
+        live = max(len(scene.options), len(scene.keys))
         if episode.phase == "response" and self._format() == "choice":
             live = len(self._problem().candidates)
         options[:live] = 1

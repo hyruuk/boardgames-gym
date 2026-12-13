@@ -63,10 +63,19 @@ def test_a_move_of_two_picks_and_back_takes_one_back():
     assert (sample["move"], sample["position"]) == ("a2:big", "2,0,0,0 B 0")
 
 
-def test_an_option_button_with_nothing_to_choose_is_ignored():
+def test_an_option_button_picks_a_tile_when_no_choice_is_open():
     env = started("ToyPicks-v0")
-    assert press(env, "option1")["events"] == "ignored"    # no cell is picked yet
+    assert env.contents().keys == (("pass", "1"),)         # the tile shows its button
+    assert env.step(IDLE)[0]["options"].tolist() == [1, 0, 0, 0]
+    sample = press(env, "option1")                         # no cell is picked: the pass
+    assert (sample["asking"], sample["events"]) == ("pass", "ask")
+    assert env.contents().keys == ()
+    assert press(env, "option1")["move"] == "pass"
+    env = started("ToyPicks-v0", option_labels=("A", "B", "X", "Y"))
+    assert env.contents().keys == (("pass", "A"),)
+    assert press(env, "option2")["events"] == "ignored"    # there is one tile only
     press(env, "select")
+    assert env.contents().keys == ()                       # the choices have the buttons now
     assert press(env, "option3")["events"] == "ignored"    # two choices only
     assert env.sample()["picked"] == "a2"
 
@@ -95,7 +104,9 @@ def test_a_move_that_asks_is_played_on_the_second_select_and_dropped_by_anything
     assert press(env, "down")["cursor"] == "pass"
     sample = press(env, "select")
     assert (sample["asking"], sample["events"], sample["move"]) == ("pass", "ask", "")
-    assert env.contents().banner == "pass?"
+    assert env.contents().banner == "pass? 0 of 6 seeds are down"      # the game's own words
+    assert env.contents().counted == tuple((cell, "stone:white")
+                                           for cell in ("a2", "b2", "a1", "b1"))
     assert [(option.button, option.text) for option in env.contents().options] == [("1", "yes")]
     sample = press(env, "left")
     assert (sample["asking"], sample["events"], sample["picked"]) == ("", "cancel", "")

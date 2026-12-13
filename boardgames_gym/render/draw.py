@@ -207,6 +207,19 @@ class Painter:
                 if spot.kind == "cell":
                     pen.draw(circle(INK, (spot.x, spot.y), unit * 0.5, unit * 0.1),
                              circle(PICKED, (spot.x, spot.y), unit * 0.48, unit * 0.06))
+        spots = {spot.id: spot for spot in scene.spots}
+        for cell, painter in scene.counted:
+            # A small piece of the side the cell counts for, on the point or on the stone.
+            kind, _, rest = painter.partition(":")
+            spot = spots[cell]
+            if kind == "sprite":
+                pen.picture(self._sprite(rest, round(unit * 0.4)), (spot.x, spot.y))
+            elif kind == "letter":
+                letter, _, colour = rest.partition(":")
+                pen.write(letter, (spot.x, spot.y), round(unit * 0.3),
+                          PIECE_COLOURS[colour or "black"], bold=True)
+            else:
+                pen.picture(self._ball(rest, round(unit * 0.15 * SMOOTH)), (spot.x, spot.y))
         for spot in _named(scene, scene.targets):
             if spot.kind != "cell":
                 continue
@@ -260,8 +273,21 @@ class Painter:
             picked = spot.id in scene.picked
             pen.draw(rect(PICKED if picked else PANEL_EDGE, tuple(box), radius=box.height / 2),
                      rect(PANEL, tuple(box.inflate(-4, -4)), radius=box.height / 2 - 2))
-            pen.write(spot.label, (spot.x, spot.y), round(scene.tile[1] * 0.42),
-                      PICKED if picked else TEXT)
+            size = round(scene.tile[1] * 0.42)
+            button = dict(scene.keys).get(spot.id)
+            if button is None:
+                pen.write(spot.label, (spot.x, spot.y), size, PICKED if picked else TEXT)
+                continue
+            # The button that picks the tile, drawn as a key, then the tile's name.
+            key = pygame.Rect(0, 0, max(pen.width(button, size, True) + round(size * 0.7),
+                                        round(size * 1.45)), round(size * 1.44))
+            words = pen.width(spot.label, size)
+            key.midleft = (spot.x - (key.width + round(size * 0.45) + words) // 2, spot.y)
+            pen.draw(rect(INK, tuple(key.inflate(4, 4)), radius=size * 0.3 + 2),
+                     rect(CANDIDATE, tuple(key), radius=size * 0.3))
+            pen.write(button, key.center, size, INK, bold=True)
+            pen.write(spot.label, (key.right + round(size * 0.45), spot.y), size,
+                      PICKED if picked else TEXT, anchor="left")
 
     def _strip(self, pen: Pen, scene: Scene) -> None:
         left, top, width, height = scene.strip

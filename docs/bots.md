@@ -25,7 +25,52 @@ How they do against each other, over 20 games of Connect Four, each bot starting
 | `mcts?playouts=100` against `random` | 20 to 0 | 60 ms |
 | `alphabeta?depth=4` against `mcts?playouts=100` | 17 to 3 | 50 ms |
 
-In chess, `alphabeta` counts pieces and nothing else. At depth 2 it answers in 0.02 to 0.12 s, at depth 3 in 0.06 to 1.2 s, and it plays like a beginner who never leaves a piece to be taken for free. A game of chess played out at random is long, and a draw nearly every time, so chess's own `mcts` plays each game out for 8 moves (`plies=8`) and counts the pieces then: 0.1 s a move with 200 playouts, 0.5 s with 1000. Opponents for stronger players need a chess engine, which this package does not drive yet.
+In chess, `alphabeta` counts pieces and nothing else. At depth 2 it answers in 0.02 to 0.12 s, at depth 3 in 0.06 to 1.2 s, and it plays like a beginner who never leaves a piece to be taken for free. A game of chess played out at random is long, and a draw nearly every time, so chess's own `mcts` plays each game out for 8 moves (`plies=8`) and counts the pieces then: 0.1 s a move with 200 playouts, 0.5 s with 1000. These play like beginners. An opponent of a given strength is Stockfish, below.
+
+## Stockfish, at a strength in Elo
+
+`stockfish?elo=N` plays chess with [Stockfish](https://stockfishchess.org), from 0 to 3000 Elo. Stockfish is free software (GPL), and it is not part of this package: install it, and the bot runs the `stockfish` program it finds.
+
+1. Install Stockfish: `brew install stockfish` on macOS, `apt install stockfish` on Debian and Ubuntu, or a download from [stockfishchess.org](https://stockfishchess.org/download).
+2. If the program is not where programs are found, put its path in the variable `BOARDGAMES_STOCKFISH`.
+3. Make the env: `gymnasium.make("Chess-v0", opponent="stockfish?elo=1500")`.
+
+| Strength | How it plays | Time a move |
+|---|---|---|
+| 1320 to 3000 | By the rule of Stockfish's own strength setting (`UCI_Elo`): a search to a depth that grows with the strength (1 at 1320, 5 at 2000, 14 at 3000), four lines kept, and one of them taken by a draw that favours the better lines the more the stronger the level | 15 ms at 1320, 30 ms at 2400, 0.1 to 0.4 s at 2800, 0.4 to 1.3 s at 3000 |
+| 100 to 1320 | Stockfish looks one move deep at every legal move, and a move is drawn, the more likely the better it scores. The weaker the level, the less the scores count; a mate in one is always played | 12 ms |
+| Under 100 | The same, with a part of the moves played at random: a third of them at 0 | 12 ms |
+
+The scale is Stockfish's: its developers anchored its setting on the ratings of chess engines at blitz (CCRL), from 1320 to 3190. Under 1320 this package measured its own levels in matches between neighbours, 400 games a pair, down from the 1320 of Stockfish's rule: `python -m boardgames_gym.games.chess.calibrate` plays them again. A player that moves at random is about 240 under zero on that scale. So a strength is an engine's rating, measured against engines: a person rated 1500 at a club can find `stockfish?elo=1500` easier or harder than a person of that rating.
+
+Stockfish draws its weaker moves from the clock. This bot follows the same rule and draws from its seed, with one thread and a search that starts from nothing each time: the same position and seed give the same move, as long as the program is the same. Against Stockfish's own setting it scored 0.48, 0.51 and 0.45 over 400 games at 1320, 1700 and 2100, as two players of one strength do. `env.provenance()["opponent"]["program"]` gives the program's name and the hash of its file, so that a replay can check that it runs the same one.
+
+At 2800 and over a move can take longer than `reply_seconds`. An experiment that shows a frame at each tick takes a strength that answers in time.
+
+## Go's own bots
+
+The general bots do not know what a game of Go is for: they fill their own eyes and never pass. Go brings a `greedy` and an `mcts` of its own, which come before the general ones.
+
+| Spec | What it does |
+|---|---|
+| `greedy` | Looks at the board as a beginner does, one move ahead: it takes what it can take, saves a chain of its own that is about to be taken, threatens a chain of the other side's, and otherwise plays beside the stones that are there |
+| `mcts?playouts=N` | Plays `N` games out to their end (200 by default), more of them down the moves that go well. Every move of a game played out also says something about the same move played sooner, so a few hundred games are enough to choose among eighty moves |
+
+Neither puts a stone in an eye of its own, or where it stands with one liberty for the other side to take. Both pass:
+
+- when they have no such move left;
+- when the other side has passed and the count is theirs (`greedy` passes back whenever no stone is there to take or to save: the other side says when the game is over);
+- `mcts` also passes first, once it is sure to win, the count is its own and next to no point of the board is in doubt; and it gives a game up with a pass when the other side has passed and it wins next to none of its games.
+
+So a game against them ends with two passes and a count. Over games of 9 lines, each bot black in half of them:
+
+| Match | Wins | Time a move |
+|---|---|---|
+| `greedy` against `random` | 18 to 2 of 20 | under 1 ms |
+| `mcts?playouts=300` against `greedy` | 19 to 1 of 20 | 0.2 s |
+| `mcts?playouts=1000` against `mcts?playouts=300` | 11 to 1 of 12 | 0.6 s |
+
+With 300 playouts `mcts` takes 0.05 s a move on 7 lines (at 100 playouts), 0.5 s on 13 and 1.5 s on 19. They play like beginners who know the rules well. A stronger opponent needs an engine.
 
 ## When a bot's move is played
 
@@ -39,7 +84,7 @@ A bot's move follows from the state and a seed alone, and the seed from the epis
 
 A game says how good a state is for a player with `evaluate(state, player)`. `greedy` and `alphabeta` rank states with it. k in a row counts the stretches still open to each side; chess counts pieces.
 
-A game brings bots of its own in `bots`, by name, each a function of the game and the spec's options that returns a bot. A game's bot comes before a general one of the same name.
+A game brings bots of its own in `bots`, by name, each a function of the game and the spec's options that returns a bot. A game's bot comes before a general one of the same name. In `opponents` a game lists the specs a menu offers for it, the weakest first.
 
 ## Write a bot
 
@@ -57,3 +102,4 @@ class FirstMove:
 - Whatever it draws, it draws from `seed` (`boardgames_gym.core.rng.Draws(seed)`), and it keeps nothing from one call to the next. The same state and seed then give the same move everywhere.
 - It reads no clock. A search is bounded by its depth or its count, never by seconds.
 - If it can take longer than a tick, it says so with `slow = True`, and the env asks it from another process.
+- If its moves come from a program outside this package, it gives that program's name and the hash of its file in `about()`, and the env's provenance records them.

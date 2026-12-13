@@ -2,8 +2,9 @@
 
 ``toydice`` draws moves (a die), plays forced moves (a pass with no choice), enters a move
 with two picks, stacks two pieces on one cell and draws a board of hexagons. ``toypicks``
-has choices picked with the option buttons, a tile, a move that asks "sure?", pieces that
-count, a board turned for the second player, and a board of lines.
+has choices picked with the option buttons, a tile, a move that asks "sure?" in words of
+its own, cells that count for a side, pieces that count, a board turned for the second
+player, and a board of lines.
 
 They are registered by ``tests/conftest.py``, so the conformance suite checks them as it
 checks any game.
@@ -200,6 +201,16 @@ class ToyPicks(Game):
 
     def confirm(self, state: PicksState, move: str) -> bool:
         return move == "pass"
+
+    def question(self, state: PicksState, move: str) -> str:
+        return f"pass? {sum(state.seeds)} of {self.goal} seeds are down"
+
+    def counted(self, state: PicksState, move: str | None = None) -> dict[str, str]:
+        """While a pass is asked, and once a side has won: the cells with no seed."""
+        result = self.result(state)
+        if move is None and (result is None or result.winner is None):
+            return {}
+        return {cell: "seed" for cell, count in zip(self._cells, state.seeds) if not count}
 
     def pieces(self, state: PicksState) -> dict[str, Piece | str]:
         return {cell: Piece("seed", count) for cell, count in zip(self._cells, state.seeds)

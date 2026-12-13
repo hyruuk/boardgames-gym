@@ -8,9 +8,18 @@ where it would take back at once the one stone that has just taken one (a ko).
 
 A player may pass. The game is over after two passes in a row, or after ``move_limit`` moves,
 and the score is by area: a player's stones, and the empty points that only their stones
-reach; white gets ``komi`` more. The result gives the score, black's first (``37 to 44.5``). What stands on the board is counted as it stands, so the
-players capture what is dead before they pass. With ``capture_win`` the first player to have
-captured that many stones wins (capture-go).
+reach; white gets ``komi`` more. The result gives the score (``black 37, white 44.5``).
+
+Before the count, the stones that are dead are taken off (``remove_dead``). Which are dead
+is found by playing the last position on a hundred times, with a beginner's moves and with
+draws that follow from the position alone: a chain is dead when its points are the other
+colour's at the end of two of three of those games, or more. What is less sure than that
+stays, and counts as it stands; so does everything with ``remove_dead`` off, and the players
+then capture what is dead before they pass. A pass is asked with the count it would leave,
+and the frame shows who each point would count for: a player who sees a stone counted that
+they hold for dead takes it off the board first.
+
+With ``capture_win`` the first player to have captured that many stones wins (capture-go).
 
 A state as text: the rows from the top, ``/`` between them, of ``.``, ``X`` (black) and ``O``
 (white); who moves; the point of a ko that may not be taken back now, or ``-``; the passes
@@ -21,10 +30,11 @@ that came last; the stones black has captured, then white; the moves played:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from boardgames_gym.bots.generic import MctsBot
 from boardgames_gym.game import (Board, Cell, Game, Result, Tile, register_env, register_game)
+from boardgames_gym.games.go.bots import EasyBot, SearchBot
+from boardgames_gym.games.go.playout import Points, Position, settled
 
 #: The columns' letters: a Go board has no ``i``.
 _COLUMNS = "abcdefghjklmnopqrst"
@@ -43,10 +53,9 @@ def _stars(size: int) -> frozenset[tuple[int, int]]:
     return frozenset()
 
 
-def _mcts(game: Game, playouts: int = 50, plies: int | None = None) -> MctsBot:
-    """``mcts`` for Go. A game of Go played out at random is long; so each is played for
-    ``plies`` moves, three a line of the board unless told, and the area says how it stands."""
-    return MctsBot(game, playouts, 3 * game.size if plies is None else plies)
+#: How many times the last position is played on to find the dead stones, and the part of
+#: those games in which a chain is the other colour's for it to be dead.
+_GAMES, _SURE = 100, 2 / 3
 
 
 @dataclass(frozen=True)
@@ -56,7 +65,9 @@ class State:
     :ivar ko: the point that may not be played now, by its place in ``stones``; or None.
     :ivar passes: how many passes came last, in a row.
     :ivar captures: the stones black has captured, and white.
-    :ivar moves: how many moves were played, passes among them."""
+    :ivar moves: how many moves were played, passes among them.
+    :ivar area: once the game is over by passes or by the move limit, who each point counts
+        for, in the order of ``stones``: ``X``, ``O``, or ``.`` for neither."""
 
     stones: str
     turn: int
@@ -64,24 +75,28 @@ class State:
     passes: int = 0
     captures: tuple[int, int] = (0, 0)
     moves: int = 0
+    area: str = ""
 
 
 @register_game
 class Go(Game):
     """:raises ValueError: the board is smaller than 2 lines or larger than 19, ``komi`` is no
-        number from 0 to 361, or ``capture_win`` or ``move_limit`` is no whole number from 1."""
+        number from 0 to 361, ``capture_win`` or ``move_limit`` is no whole number from 1, or
+        ``remove_dead`` is neither true nor false."""
 
     name = "go"
     player_names = ("black", "white")
     piece_codes = {"X": "stone:black", "O": "stone:white"}
     menu = {"size": (5, 7, 9, 13, 19), "komi": (0.5, 5.5, 6.5, 7.5),
-            "capture_win": (None, 1, 3, 5)}
-    bots = {"mcts": _mcts}
+            "capture_win": (None, 1, 3, 5), "remove_dead": (True, False)}
+    bots = {"greedy": lambda game: EasyBot(), "mcts": SearchBot}
+    opponents = ("random", "greedy", "mcts?playouts=300", "mcts?playouts=1000",
+                 "mcts?playouts=3000")
     judgements = {"capture_in_1": "Can {side} capture a stone with one move?",
                   "atari": "Can a stone of {side} be captured with one move?"}
 
     def __init__(self, size: int = 9, komi: float = 7.5, capture_win: int | None = None,
-                 move_limit: int | None = None) -> None:
+                 move_limit: int | None = None, remove_dead: bool = True) -> None:
         if isinstance(size, bool) or not isinstance(size, int) or not 2 <= size <= 19:
             raise ValueError(f"go size {size!r}: a whole number of lines from 2 to 19")
         if isinstance(komi, bool) or not isinstance(komi, (int, float)) or not 0 <= komi <= 361:
@@ -90,7 +105,10 @@ class Go(Game):
             if value is not None and (isinstance(value, bool) or not isinstance(value, int)
                                       or value < 1):
                 raise ValueError(f"go {rule} {value!r}: a whole number from 1, or none")
+        if not isinstance(remove_dead, bool):
+            raise ValueError(f"go remove_dead {remove_dead!r}: true or false")
         self.size, self.komi, self.capture_win = size, komi, capture_win
+        self.remove_dead = remove_dead
         #: Three moves a point end any game: enough for one that is played in earnest.
         self.move_limit = 3 * size * size if move_limit is None else move_limit
         self.max_plies = self.move_limit + 1
@@ -104,10 +122,11 @@ class Go(Game):
                                              (row + 1, col))
                   if 0 <= near_row < size and 0 <= near_col < size)
             for row in range(size) for col in range(size))
+        self._points = Points(size)
 
     def describe(self) -> dict:
         return {"size": self.size, "komi": self.komi, "capture_win": self.capture_win,
-                "move_limit": self.move_limit}
+                "move_limit": self.move_limit, "remove_dead": self.remove_dead}
 
     # ---- the board ---------------------------------------------------------------------
 
@@ -124,6 +143,29 @@ class Go(Game):
 
     def confirm(self, state: State, move: str) -> bool:
         return move == "pass"       # a second pass ends the game: no slip of the thumb
+
+    def _area_after(self, state: State, move: str | None) -> str:
+        """Who each point counts for: in ``state`` when the game is over in it, or as it
+        would if the game ended on the pass that ``move`` is."""
+        if move != "pass" or self.capture_win is not None:
+            return state.area
+        return self.apply(state, "pass").area or self.count(state)
+
+    def question(self, state: State, move: str) -> str:
+        """A pass is asked with the count it would leave if the game ended on it."""
+        area = self._area_after(state, move)
+        if not area:
+            return super().question(state, move)
+        return (f"pass? it stands at black {area.count('X'):g}, "
+                f"white {area.count('O') + self.komi:g}")
+
+    def counted(self, state: State, move: str | None = None) -> dict[str, str]:
+        """Once the game is counted, or while a pass is asked: the empty points that are a
+        side's, and the stones that are dead, each with the stone of the side it counts
+        for."""
+        return {self._names[place]: owner
+                for place, owner in enumerate(self._area_after(state, move))
+                if owner != "." and state.stones[place] != owner}
 
     # ---- states as text ----------------------------------------------------------------
 
@@ -161,8 +203,9 @@ class Go(Game):
             if stone != "." and not self._chain(stones, place)[1]:
                 raise wrong(f"the stone on {self._names[place]} has no liberty")
         passes, black, white, moves = map(int, counts)
-        return State(stones, _STONES.index(turn), None if ko == "-" else self._places[ko],
-                     passes, (black, white), moves)
+        return self._counted(State(stones, _STONES.index(turn),
+                                   None if ko == "-" else self._places[ko], passes,
+                                   (black, white), moves))
 
     # ---- the rules ---------------------------------------------------------------------
 
@@ -232,19 +275,41 @@ class Go(Game):
                 after = self._placed(state, self._places[move])
         if after is None:
             raise ValueError(f"go: {move!r} is not a move in {self.encode(state)!r}")
-        return after
+        return self._counted(after)
 
-    def result(self, state: State) -> Result | None:
+    def _captured_enough(self, state: State) -> int | None:
+        """The player who has captured the stones that win capture-go, if one has."""
         if self.capture_win is not None:
             for player in (0, 1):
                 if state.captures[player] >= self.capture_win:
-                    return Result(player, "capture")
+                    return player
+        return None
+
+    def _counted(self, state: State) -> State:
+        """``state``, with who each point counts for when it ends the game by passes or by
+        the move limit."""
+        if (self._captured_enough(state) is not None
+                or (state.passes < 2 and state.moves < self.move_limit)):
+            return state
+        return replace(state, area=self.count(state))
+
+    def count(self, state: State) -> str:
+        """Who each point would count for if the game were over in ``state``: ``X``, ``O``,
+        or ``.`` for neither, in the order of the state's stones. Dead stones are taken off
+        first when the rules say so (the module says how they are found)."""
+        return settled(self._points, state.stones, state.turn,
+                       _GAMES if self.remove_dead else 0, _SURE)
+
+    def result(self, state: State) -> Result | None:
+        winner = self._captured_enough(state)
+        if winner is not None:
+            return Result(winner, "capture")
         if state.passes < 2 and state.moves < self.move_limit:
             return None
-        black, white = self._area(state.stones)
-        white += self.komi
+        area = state.area or self.count(state)
+        black, white = area.count("X"), area.count("O") + self.komi
         winner = None if black == white else int(white > black)
-        return Result(winner, f"{black:g} to {white:g}", (float(black), float(white)))
+        return Result(winner, f"black {black:g}, white {white:g}", (float(black), float(white)))
 
     def _area(self, stones: str) -> tuple[int, int]:
         """Each side's stones and the empty points that only its stones reach."""
@@ -268,9 +333,20 @@ class Go(Game):
 
     # ---- bots and problems -------------------------------------------------------------
 
+    def position(self, state: State) -> Position:
+        """``state`` on a board that moves change in place, for the bots: each colour's
+        captures so far are counted on it."""
+        position = Position(self._points, state.stones, state.turn, state.ko, state.passes)
+        position.captures[1:] = state.captures
+        return position
+
+    def point(self, place: int) -> str:
+        """The name of the point at ``place`` of a :meth:`position`."""
+        return self._names[self._points.index[place]]
+
     def evaluate(self, state: State, player: int) -> float:
-        """By how much ``player`` leads: on area, with the komi; and in capture-go, ten times
-        as much for each stone captured more than the other side."""
+        """By how much ``player`` leads as the board stands: on area, with the komi; and in
+        capture-go, ten times as much for each stone captured more than the other side."""
         black, white = self._area(state.stones)
         lead = black - white - self.komi
         if self.capture_win is not None:

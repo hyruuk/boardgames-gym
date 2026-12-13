@@ -137,11 +137,10 @@ class Selection:
             if target is None:
                 return "illegal", None
         else:
-            choices = [target for target in pickable
-                       if target in {choice.id for choice in board.choices}]
-            if OPTIONS.index(button) >= len(choices):
+            quick = by_option(pickable, board)
+            if OPTIONS.index(button) >= len(quick):
                 return "ignored", None
-            target = choices[OPTIONS.index(button)]
+            target = quick[OPTIONS.index(button)]
         self.picked.append(target)
         self.focus = None
         move = tree.move(tuple(self.picked))
@@ -185,6 +184,18 @@ class Selection:
         else:
             self.focus = target
         return "cycle"
+
+
+def by_option(pickable: tuple[str, ...], board: Board) -> list[str]:
+    """What the option buttons pick now, the first button's target first: the choices that
+    can be picked (the piece a pawn becomes); and when no choice can be, the tiles that can
+    (a pass), so that a move off the board is one press away."""
+    choices = {choice.id for choice in board.choices}
+    quick = [target for target in pickable if target in choices]
+    if not quick:
+        tiles = {tile.id for tile in board.tiles}
+        quick = [target for target in pickable if target in tiles]
+    return quick[:len(OPTIONS)]
 
 
 def middle(layout: Layout) -> str:

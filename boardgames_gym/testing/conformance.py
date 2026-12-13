@@ -168,6 +168,7 @@ def check_playouts(env_id: str) -> None:
     board = _game(env_id).board()
     ranks = reading_order(board, make_layout(_game(env_id), board))
     spots = {target.id for target in (*board.cells, *board.tiles)}
+    cells = {cell.id for cell in board.cells}
     record: list[tuple[str, str | None]] = []
     for game, state, move in _playouts(env_id):
         text = game.encode(state)
@@ -192,6 +193,18 @@ def check_playouts(env_id: str) -> None:
                 f"in {text!r}: on {target!r} stands {piece!r}, no piece of the game's")
         assert game.observe(state) in game.observation_space(), (
             f"in {text!r}: observe() is not in observation_space()")
+        # The move of the playout is asked about when it is one that asks "sure?".
+        asks = move is not None and mover != CHANCE and game.confirm(state, move)
+        for asked in (None, move) if asks else (None,):
+            for cell, code in game.counted(state, asked).items():
+                assert cell in cells and code in game.piece_codes, (
+                    f"in {text!r}: counted() gives {cell!r} to {code!r}: a cell of the board "
+                    f"and a piece code of the game's")
+        if asks:
+            words = game.question(state, move)
+            assert isinstance(words, str) and words and words == game.question(state, move), (
+                f"in {text!r}: question() asks {move!r} with {words!r}: words, and the same "
+                f"each time")
         if mover == CHANCE:
             outcomes = game.chance_outcomes(state)
             assert outcomes and all(weight > 0 for _, weight in outcomes), (

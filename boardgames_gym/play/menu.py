@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..bots.registry import GENERIC_BOTS
+from ..bots.registry import GENERIC_BOTS, resolve
 from ..game import Game, envs, make_game
 from ..problems.files import packs_for
 
@@ -127,7 +127,10 @@ class StartMenu:
                      self._row("feedback", "Feedback", ("outcome", "solution", "none"))]
         elif game is not None:
             own = tuple(bot for bot in game.bots if bot not in GENERIC_BOTS)
-            rows += [self._row("opponent", "Opponent", (*OPPONENTS, *own), "alphabeta?depth=2"),
+            offered = game.opponents or (*OPPONENTS, *own)
+            start_on = _nearest_that_plays(game, offered) if game.opponents else (
+                "alphabeta?depth=2")
+            rows += [self._row("opponent", "Opponent", offered, start_on),
                      self._row("side", "You play", (*game.player_names, "random"))]
         rows += [self._row("show_targets", "Hints", (False, True)),
                  self._row("fullscreen", "Fullscreen", (False, True)),
@@ -191,3 +194,16 @@ class StartMenu:
             return make_game(name, **{**rules, **chosen}), ""
         except ValueError as error:
             return None, str(error)
+
+
+def _nearest_that_plays(game: Game, offered: tuple[str, ...]) -> str:
+    """The opponent a menu starts on: the middle one of ``offered``, or the nearest to it
+    that can be made on this computer."""
+    middle = len(offered) // 2
+    for place in sorted(range(len(offered)), key=lambda place: (abs(place - middle), place)):
+        try:
+            resolve(offered[place], game)
+        except ValueError:
+            continue
+        return offered[place]
+    return offered[middle]

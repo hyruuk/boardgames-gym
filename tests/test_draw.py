@@ -42,6 +42,8 @@ def test_every_part_of_a_scene_is_drawn_on_every_style_of_board(game, rules):
             {"cursor": cells[0]}, {"cursor": tiles[0]} if tiles else {"cursor": cells[1]},
             {"picked": (cells[1],)}, {"targets": tuple(cells[:3] + tiles)},
             {"pointed": (cells[2],)}, {"blocked": (cells[3],)},
+            {"counted": ((cells[2], "stone:black"), (cells[3], "letter:K"))},
+            {"keys": ((tiles[0], "1"),)} if tiles else {"counted": ((cells[0], "disc:red"),)},
             {"last_move": (cells[0], cells[2])},
             {"marks": (("arrow", (cells[0], cells[3]), "1"), ("cell", (cells[1],), "2"))},
             {"options": (Option("A", "one seed", True), Option("B", "two seeds"))},

@@ -200,6 +200,10 @@ class Game(abc.ABC):
     menu: ClassVar[Mapping[str, tuple[Any, ...]]] = {}
     #: The game's own bots, by name: each is called with the game and returns a bot.
     bots: ClassVar[Mapping[str, Callable[..., Any]]] = {}
+    #: The opponents a menu offers for this game, as bot specs, the weakest first; none for
+    #: the general ones. A menu starts on the middle one, or on the nearest to it that this
+    #: computer can play (a bot may need a program that is not there).
+    opponents: ClassVar[tuple[str, ...]] = ()
     #: Questions about a state that the rules answer with yes or no, by name: the words
     #: asked, with ``{side}`` where the name of the player to move goes. :meth:`judge`
     #: answers them, and a trial design asks them of the positions of a bank.
@@ -279,6 +283,12 @@ class Game(abc.ABC):
         """Whether ``move`` asks "sure?" before it is played: a pass."""
         return False
 
+    def question(self, state: State, move: str) -> str:
+        """The words a move that asks "sure?" is asked with. The default is the move's label
+        and a question mark; a game may say what the move would do (the count a pass would
+        leave)."""
+        return f"{self.move_label(state, move)}?"
+
     def neighbour(self, board: Board, target: str, direction: str) -> str | None:
         """Where the cursor goes from ``target`` in ``direction`` (``up``, ``down``, ``left``,
         ``right``, on the board as the game gave it: up is towards a smaller ``y``), when the
@@ -320,6 +330,13 @@ class Game(abc.ABC):
     def move_label(self, state: State, move: str) -> str:
         """``move`` as the screen writes it."""
         return move
+
+    def counted(self, state: State, move: str | None = None) -> Mapping[str, str]:
+        """The cells that count for a side in a way the pieces do not show, each with the
+        piece code of that side: the empty points of a territory, a stone that is dead. The
+        frame shows a small piece of that code on each. With ``move``, a move that asks
+        "sure?", they are the cells that would count if it were played."""
+        return {}
 
     # ---- observation -------------------------------------------------------------------
 

@@ -42,7 +42,7 @@ Early. What is here now:
 |---|---|---|
 | k in a row | `TicTacToe-v0`, `FourInARow-v0` (4 by 9), `ConnectFour-v0`, `Gomoku-v0` | `tictactoe`, `fourinarow`, `connectfour` |
 | Chess (the rules of [python-chess](https://github.com/niklasf/python-chess)) | `Chess-v0` | `core` (26,027 rated puzzles from [Lichess](https://database.lichess.org/#puzzles)), `mate-in-1`, `mate-in-1-choice`, `mate-in-1-judge`, `tactics-easy`, `tactics-medium`, `tactics-hard`, `cursor` |
-| Go, by rules of its own: area scoring, a simple ko, a pass; and capture-go, which the first capture wins | `Go-v0` (9 by 9), `CaptureGo-v0` (7 by 7), `CaptureGo5x5-v0`; `size` gives another board, up to 19 by 19 | for boards of 5, 7 and 9 lines: `core-7x7` (500 to play: a capture with one move, a way out of atari, a capture in two), `capture-7x7`, `capture-choice-7x7`, `capture-judge-7x7`, `cursor-7x7` |
+| Go, by rules of its own: a simple ko, a pass, and a count by area once the dead stones are taken off; and capture-go, which the first capture wins | `Go-v0` (9 by 9), `CaptureGo-v0` (7 by 7), `CaptureGo5x5-v0`; `size` gives another board, up to 19 by 19 | for boards of 5, 7 and 9 lines: `core-7x7` (500 to play: a capture with one move, a way out of atari, a capture in two), `capture-7x7`, `capture-choice-7x7`, `capture-judge-7x7`, `cursor-7x7` |
 
 Each env plays whole games against a bot, or attempts at problems, one an episode: a position, something to answer (a move, one of a few candidate moves, yes or no), a time limit. [docs/problems.md](docs/problems.md) is the reference.
 
@@ -66,7 +66,7 @@ print(info["outcome"], info["reason"])
 
 Problems are played the same way: `gymnasium.make("ConnectFour-v0", problems="connectfour", response_seconds=10)`, and `reset(seed=s)` plays the pack's problem at place `s`.
 
-The opponent is `random`, `greedy`, `alphabeta?depth=N` or `mcts?playouts=N`: [docs/bots.md](docs/bots.md).
+The opponent is `random`, `greedy`, `alphabeta?depth=N` or `mcts?playouts=N`. Go has a `greedy` and an `mcts` of its own, which pass and count. Chess also has `stockfish?elo=N`, from 0 to 3000 Elo, on a computer that has [Stockfish](https://stockfishchess.org): [docs/bots.md](docs/bots.md).
 
 An action is twelve buttons, each held or not during the tick:
 
@@ -76,7 +76,7 @@ An action is twelve buttons, each held or not during the tick:
 | 4 | select | Picks what the cursor is on; the last pick of a move plays it |
 | 5 | back | Takes the last pick back |
 | 6, 7 | previous, next | Jumps to the target before or after, among those that can be picked now |
-| 8-11 | option 1-4 | Picks a choice that has no place on the board |
+| 8-11 | option 1-4 | Picks a choice that has no place on the board (the piece a pawn becomes); when no choice is open, a tile (a pass) |
 
 ## Add a game
 

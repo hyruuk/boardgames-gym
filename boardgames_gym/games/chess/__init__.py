@@ -21,6 +21,7 @@ import chess
 
 from boardgames_gym.bots.generic import MctsBot
 from boardgames_gym.game import Board, Cell, Choice, Game, Result, register_env, register_game
+from boardgames_gym.games.chess.stockfish import Stockfish
 
 #: What a pawn may become, by the letter UCI gives it and the name of its choice.
 _PROMOTIONS = {"q": "queen", "r": "rook", "b": "bishop", "n": "knight"}
@@ -71,7 +72,10 @@ class Chess(Game):
     sprites = "assets/rhosgfx"
     max_plies = 12_000
     menu = {"draws": ("automatic", "strict")}
-    bots = {"mcts": _mcts}
+    bots = {"mcts": _mcts, "stockfish": Stockfish}
+    opponents = ("random", "greedy", "alphabeta?depth=2", "stockfish?elo=400",
+                 "stockfish?elo=800", "stockfish?elo=1200", "stockfish?elo=1600",
+                 "stockfish?elo=2000", "stockfish?elo=2400", "stockfish?elo=2800")
     judgements = {"mate_in_1": "Can {side} give checkmate with one move?",
                   "check": "Is {side} in check?"}
 

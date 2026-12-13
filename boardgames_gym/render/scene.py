@@ -48,8 +48,11 @@ class Scene:
     :ivar blocked: the empty cells that cannot be picked now, when those are what is shown:
         where most empty cells can be picked, the few that cannot are the news.
     :ivar last_move: the cells of the move played last.
+    :ivar counted: the cells that count for a side in a way the pieces do not show (a
+        territory's points, a dead stone), each with that side's painter.
     :ivar marks: candidate moves: kind (``cell`` or ``arrow``), cells, label.
     :ivar options: the option buttons that do something now.
+    :ivar keys: the tiles an option button picks now, each with the name of its button.
     :ivar prompt: the strip's words: whose move it is, a question.
     :ivar banner: a word that stands out: ``Pass?``, how the game ended.
     :ivar overlay: ``""``, or ``"fixation"``: nothing but a cross where the board's centre is.
@@ -71,8 +74,10 @@ class Scene:
     targets: tuple[str, ...] = ()
     blocked: tuple[str, ...] = ()
     last_move: tuple[str, ...] = ()
+    counted: tuple[tuple[str, str], ...] = ()
     marks: tuple[tuple[str, tuple[str, ...], str], ...] = ()
     options: tuple[Option, ...] = ()
+    keys: tuple[tuple[str, str], ...] = ()
     prompt: str = ""
     banner: str = ""
     overlay: str = ""

@@ -16,9 +16,11 @@ Read the [rules for changing this repository](../AGENTS.md) first. They are shor
 | `player_names` | no | What the two players are called on the screen (`("white", "black")`) |
 | `picks(state, move)` | no | The targets selected, in order, to play a move. The default is the move itself, which suits a move that is one cell |
 | `confirm`, `forced`, `preview` | no | A move that asks "sure?"; a move played with no choice; the board part-way through a move |
+| `question(state, move)` | no | The words a move that asks is asked with, when "pass?" does not say enough (the count a pass would leave) |
+| `counted(state, move)` | no | The cells that count for a side in a way the pieces do not show (a territory's points, a dead stone), each with that side's piece code; with `move`, as they would count if that move were played |
 | `chance_outcomes` | no | What is drawn, with weights, when `to_move` returns `CHANCE` |
 | `menu` | no | The rules the start menu of `boardgames-play` lets a player change, each with the values to choose among |
-| `evaluate(state, player)`, `bots` | no | How good a state is for a player, which the bots that look ahead rank states with; bots of the game's own ([bots.md](bots.md)) |
+| `evaluate(state, player)`, `bots`, `opponents` | no | How good a state is for a player, which the bots that look ahead rank states with; bots of the game's own; the opponents a menu offers ([bots.md](bots.md)) |
 | `features(state)` | no | What a trial design may match positions on: counts of pieces, of legal moves ([trials.md](trials.md)) |
 | `judgements`, `judge(state, judgement)` | no | Questions about a state that the rules answer with yes or no, each with its words (`"Can {side} win with one move?"`), and the answer. A trial design asks them of the positions of a bank |
 
@@ -52,7 +54,7 @@ Read the [rules for changing this repository](../AGENTS.md) first. They are shor
 | A move that is one cell (a stone, a disc) | Nothing: the move's name is the cell's id |
 | A move from one cell to another | `picks` returns `(from, to)` |
 | A move with a decision at its end (the piece a pawn becomes) | A `Choice` on the board, last in `picks`. It is picked with an option button |
-| A move that is not on the board (a pass) | A `Tile` on the board, and `confirm` if a slip would cost the game |
+| A move that is not on the board (a pass) | A `Tile` on the board, and `confirm` if a slip would cost the game. While no choice is open, the first option button picks the first tile, and the tile shows the button's name |
 | A whole column or row picked at once (a disc dropped in a column) | A `Zone` of its cells; the move's pick is the zone's id |
 | A move in several hops (a multiple jump) | `picks` returns every landing in order; `preview` shows the piece on its way |
 | One move reached by two orders of picks | `pick_paths` returns both |
@@ -76,8 +78,10 @@ A game draws nothing. The core draws every game the same way, from `board()` and
 | Amber arrows and badges | The candidates of a choice, each with the name of its button |
 | A grey dot, a grey ring | With `show_targets`: a cell the picked piece can go to, a piece it can take |
 | A small red cross | With `show_targets`: an empty cell that cannot be picked, on a board where most can be (a point of a Go board where no stone may be put) |
+| A small piece on a cell | A cell that `counted` gives to a side: a point of its territory, a stone of the other side that is dead |
+| A key on a tile | The option button that picks the tile |
 
-The last two rows follow from `legal_moves` and `picks`. A game writes nothing for them.
+The rows of `show_targets` follow from `legal_moves` and `picks`. A game writes nothing for them. In the strip, the words say whose move it is, and name the last move when it was the other side's and left no mark on the board (`white: pass. black to move`).
 
 ## Traps
 
