@@ -145,6 +145,18 @@ Each puzzle keeps its Lichess id, rating, rating deviation and number of attempt
 
 The files are what `python -m boardgames_gym.games.chess.problems lichess_db_puzzle.csv.zst` writes from the copy of the database whose SHA-256 each pack's header gives (`source_sha256`); python-chess checks every position and plays every solution. Lichess replaces its file every month, so that copy, the file of 1 December 2026, is kept as a [release of this repository](https://github.com/hyruuk/boardgames-gym/releases/tag/lichess-puzzles-2026-12-01). The command needs the `zstd` command to read it.
 
+Go's packs are made by this repository from games played at random, more often where stones meet, and each answer is proved by the rules. They are given to the public domain (CC0-1.0). There are five for each board of 5, 7 and 9 lines, named with the size:
+
+| Pack | Problems |
+|---|---|
+| `core-7x7` | The bank, 500 to play: 200 captures with one move (`capture-1`: exactly one move captures), 150 ways out of an atari (`escape-1`: the one move that leaves the other side nothing to capture), 150 captures in two (`capture-2`: the one move that leads to a capture whatever the answer; the script answers on the last liberty) |
+| `capture-7x7` | 150 captures with one move, to play |
+| `capture-choice-7x7` | 150 choices: the move that captures among three that take nothing, the ones that give an atari first (`ataris_offered` counts them) |
+| `capture-judge-7x7` | 150 judgements, "Can black capture a stone with one move?": 75 positions where it can and 75 where it cannot, in pairs with as many stones; where it cannot, a chain has two liberties left |
+| `cursor-7x7` | 50 `locate` problems |
+
+A pack names its board's size and no other rule, and its positions start with nothing captured, so the 7 by 7 packs are for `CaptureGo-v0` and for `Go-v0` made with `size=7` alike; `Go-v0` as it is plays the 9 by 9 packs. Each problem has the stones on the board, the points that can be played, who moves, the chains in atari of each side (`covariates`), and how many stones its solution captures (`target`). No position is in two packs. The files are what `python -m boardgames_gym.games.go.problems` writes from its seed.
+
 ## See and prove packs
 
 ```bash

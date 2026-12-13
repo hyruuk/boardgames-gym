@@ -1,6 +1,6 @@
 # Add a game
 
-A game is one folder, `boardgames_gym/games/<name>/`, with one class. The core gives it everything else: the env and its twelve buttons, the cursor, the frames, a bot that plays at random, savestates, and the checks that say when it is done. `boardgames_gym/games/kinarow/` is the example to copy: about 140 lines give tic-tac-toe, gomoku, four-in-a-row and Connect Four. `boardgames_gym/games/chess/` shows a game of moves from square to square, with a choice at the end of some, on the rules of a library.
+A game is one folder, `boardgames_gym/games/<name>/`, with one class. The core gives it everything else: the env and its twelve buttons, the cursor, the frames, a bot that plays at random, savestates, and the checks that say when it is done. `boardgames_gym/games/kinarow/` is the example to copy: about 140 lines give tic-tac-toe, gomoku, four-in-a-row and Connect Four. `boardgames_gym/games/chess/` shows a game of moves from square to square, with a choice at the end of some, on the rules of a library. `boardgames_gym/games/go/` shows a pass that asks "sure?", a rule that looks at the move before (the ko) kept in the state, and problems made and proved by the game's own generator.
 
 Read the [rules for changing this repository](../AGENTS.md) first. They are short.
 

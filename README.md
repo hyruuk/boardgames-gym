@@ -42,12 +42,13 @@ Early. What is here now:
 |---|---|---|
 | k in a row | `TicTacToe-v0`, `FourInARow-v0` (4 by 9), `ConnectFour-v0`, `Gomoku-v0` | `tictactoe`, `fourinarow`, `connectfour` |
 | Chess (the rules of [python-chess](https://github.com/niklasf/python-chess)) | `Chess-v0` | `core` (26,027 rated puzzles from [Lichess](https://database.lichess.org/#puzzles)), `mate-in-1`, `mate-in-1-choice`, `mate-in-1-judge`, `tactics-easy`, `tactics-medium`, `tactics-hard`, `cursor` |
+| Go, by rules of its own: area scoring, a simple ko, a pass; and capture-go, which the first capture wins | `Go-v0` (9 by 9), `CaptureGo-v0` (7 by 7), `CaptureGo5x5-v0`; `size` gives another board, up to 19 by 19 | for boards of 5, 7 and 9 lines: `core-7x7` (500 to play: a capture with one move, a way out of atari, a capture in two), `capture-7x7`, `capture-choice-7x7`, `capture-judge-7x7`, `cursor-7x7` |
 
 Each env plays whole games against a bot, or attempts at problems, one an episode: a position, something to answer (a move, one of a few candidate moves, yes or no), a time limit. [docs/problems.md](docs/problems.md) is the reference.
 
 For an experiment, `boardgames-problems design` takes trials from a bank: so many in each cell of a design, the cells alike in what the experiment does not vary, none that the participant has had before, dealt to runs. [docs/trials.md](docs/trials.md) shows how.
 
-Go and checkers come next, with a bank of problems for Go, and engines as stronger opponents.
+Checkers comes next, and engines as stronger opponents.
 
 ## Use it from Python
 

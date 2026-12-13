@@ -100,6 +100,8 @@ Here the positions where the answer is no are mates in two, which look like mate
 | chess | `mate_in_1` | Can white give checkmate with one move? |
 | chess | `check` | Is white in check? |
 | k in a row | `win_in_1` | Can black win with one move? |
+| Go | `capture_in_1` | Can black capture a stone with one move? |
+| Go | `atari` | Can a stone of black be captured with one move? |
 
 A control is a `locate` trial: a cell is marked, and the participant brings the cursor to it and selects. It has the look of the other trials and the presses of a move, and nothing of the game to think about. Its cell is `control`.
 
@@ -145,4 +147,4 @@ for pack in built.packs:
 print(built.balance["spread"])                 # how far apart the cells are, at most
 ```
 
-`design.write(built, folder)` writes the packs and the report. `docs/designs/` has this design, the judgement above, and one for Connect Four.
+`design.write(built, folder)` writes the packs and the report. `docs/designs/` has this design, the judgement above, one for Connect Four, and one for capture-go (a capture with one move against a capture in two).

@@ -1,0 +1,19 @@
+# Capture-go on 7 lines: a capture with one move, or in two. The two cells are alike in
+# who is to move and in how many stones are on the board.
+
+[design]
+env = "CaptureGo-v0"
+bank = "core-7x7"
+seed = 1
+per_cell = 16
+runs = 2
+longest_streak = 3
+controls = 4              # locate trials a run: the presses of a move, and no Go
+
+[[factor]]
+name = "depth"
+levels = { one = { family = "capture-1" }, two = { family = "capture-2" } }
+
+[match]
+same = ["black"]
+close = { stones = 0.2 }

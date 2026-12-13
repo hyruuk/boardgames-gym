@@ -354,6 +354,7 @@ PINNED = {
     "chess-fork-pin": "289b67447a775a4d4ceb0e2718332c3be6587746bcc758202c5f573cb09e6adf",
     "chess-mate-judgement": "08ac4068115c67496bad4cb5b93a571b6b342a0daef459a7f8c74f0e6225df35",
     "connectfour-win-block": "736fccc031b6b9330cb2b89356f9cadefa4492059e2e29df7a9b861df97255f2",
+    "go-capture-depth": "cafd054c4ee4073c1c3eeffc020db7547e3c03134934b8c3714d30ac413628d3",
 }
 
 

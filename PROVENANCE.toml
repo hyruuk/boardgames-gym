@@ -367,3 +367,123 @@ author = "Lichess (lichess.org), from its players' games and attempts"
 licence = "CC0-1.0"
 fetched = "2026-12-12"
 sha256 = "16701e50145c9f0bb3072f7fa694fbcb92f569e0a49bd3e6c2d0835f7e77ece3"
+
+[[file]]
+path = "boardgames_gym/games/go/packs/capture-5x5.jsonl"
+what = "Go problems made by this repository's generator from games played at random, each answer proved by the rules."
+generator = "python -m boardgames_gym.games.go.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "4ceb9138bae89e62ff339a99efbe037a6287a55f1fec6adfead48a5174f63c5b"
+
+[[file]]
+path = "boardgames_gym/games/go/packs/capture-7x7.jsonl"
+what = "Go problems made by this repository's generator from games played at random, each answer proved by the rules."
+generator = "python -m boardgames_gym.games.go.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "63d6b52e5aa4fd46cbe42e65a8f709281d0de1fedf4fecaf8bfac2bde8d92bf4"
+
+[[file]]
+path = "boardgames_gym/games/go/packs/capture-9x9.jsonl"
+what = "Go problems made by this repository's generator from games played at random, each answer proved by the rules."
+generator = "python -m boardgames_gym.games.go.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "c24c2d0e2752bfadf0daeef61211b185355136ecc02bd4f74c022e94dbf08ad8"
+
+[[file]]
+path = "boardgames_gym/games/go/packs/capture-choice-5x5.jsonl"
+what = "Go problems made by this repository's generator from games played at random, each answer proved by the rules."
+generator = "python -m boardgames_gym.games.go.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "8ea6baed212f544ed61f3be098b8ce5449bde915cce415a2e589fa17c5622274"
+
+[[file]]
+path = "boardgames_gym/games/go/packs/capture-choice-7x7.jsonl"
+what = "Go problems made by this repository's generator from games played at random, each answer proved by the rules."
+generator = "python -m boardgames_gym.games.go.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "87871d8aa30e644b442f1a85cf1ba844e5b712a6c5fc5e070c58c0d06706c273"
+
+[[file]]
+path = "boardgames_gym/games/go/packs/capture-choice-9x9.jsonl"
+what = "Go problems made by this repository's generator from games played at random, each answer proved by the rules."
+generator = "python -m boardgames_gym.games.go.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "fe7dd902629e46c61173335c13cb1646ed2c5bffe07a0889260d67ffe9a4ef37"
+
+[[file]]
+path = "boardgames_gym/games/go/packs/capture-judge-5x5.jsonl"
+what = "Go problems made by this repository's generator from games played at random, each answer proved by the rules."
+generator = "python -m boardgames_gym.games.go.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "020f2f7938ce4a19377614b2f4d106be9c7bd18abde7966bdb961486e0bce2bd"
+
+[[file]]
+path = "boardgames_gym/games/go/packs/capture-judge-7x7.jsonl"
+what = "Go problems made by this repository's generator from games played at random, each answer proved by the rules."
+generator = "python -m boardgames_gym.games.go.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "b0617a32d61f1e921db54c2911707d6224b624425c345d464b06efd928aca36d"
+
+[[file]]
+path = "boardgames_gym/games/go/packs/capture-judge-9x9.jsonl"
+what = "Go problems made by this repository's generator from games played at random, each answer proved by the rules."
+generator = "python -m boardgames_gym.games.go.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "8e762f0a987f9273c1d199caea5d99db8b8517773783a323894da1641547313d"
+
+[[file]]
+path = "boardgames_gym/games/go/packs/core-5x5.jsonl"
+what = "Go problems made by this repository's generator from games played at random, each answer proved by the rules."
+generator = "python -m boardgames_gym.games.go.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "2f635238f404ef82453b9d449758b4026b980c730e820e1740368f34ede9f1ef"
+
+[[file]]
+path = "boardgames_gym/games/go/packs/core-7x7.jsonl"
+what = "Go problems made by this repository's generator from games played at random, each answer proved by the rules."
+generator = "python -m boardgames_gym.games.go.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "2b226a571f8630021b37b33b922185ce4073137f4fcf06844402206a137ea840"
+
+[[file]]
+path = "boardgames_gym/games/go/packs/core-9x9.jsonl"
+what = "Go problems made by this repository's generator from games played at random, each answer proved by the rules."
+generator = "python -m boardgames_gym.games.go.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "6c5830cafbd518283c06acabc86cb6b10d3a7a60ae5da610270dfbd6a16d019f"
+
+[[file]]
+path = "boardgames_gym/games/go/packs/cursor-5x5.jsonl"
+what = "Go problems made by this repository's generator from games played at random, each answer proved by the rules."
+generator = "python -m boardgames_gym.games.go.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "de61ae51a18f99b66cae5174c04fb0e253a3e6c669aff65c2e5758d37cdcf084"
+
+[[file]]
+path = "boardgames_gym/games/go/packs/cursor-7x7.jsonl"
+what = "Go problems made by this repository's generator from games played at random, each answer proved by the rules."
+generator = "python -m boardgames_gym.games.go.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "e83a090ff444173be6bc74486c089937de673edac64e7dc89cec37ed70566355"
+
+[[file]]
+path = "boardgames_gym/games/go/packs/cursor-9x9.jsonl"
+what = "Go problems made by this repository's generator from games played at random, each answer proved by the rules."
+generator = "python -m boardgames_gym.games.go.problems"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "f8769020a696563508f0541f37c197623252d351ecec6a29e99b30be73032a95"
