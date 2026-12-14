@@ -350,8 +350,8 @@ def test_the_packs_are_written_with_their_report_and_every_trial_is_proved(tmp_p
 #: The ids of each example design's trials, in order, hashed: the same on every computer and
 #: under every Python, or a draw depends on something it should not.
 PINNED = {
-    "chess-fork-pin": "289b67447a775a4d4ceb0e2718332c3be6587746bcc758202c5f573cb09e6adf",
-    "chess-mate-judgement": "08ac4068115c67496bad4cb5b93a571b6b342a0daef459a7f8c74f0e6225df35",
+    "chess-fork-pin": "5a3fef12e81301f8f74325733466495ff7e63b2688a30c40cb4d04a4608aef12",
+    "chess-mate-judgement": "5519ae64fd21a70db9b3aebc8d5c0e2c280bd491473c547f4bb140e9a72338e8",
     "go-capture-depth": "cafd054c4ee4073c1c3eeffc020db7547e3c03134934b8c3714d30ac413628d3",
 }
 
@@ -370,12 +370,33 @@ def test_the_examples_meet_what_their_comments_say():
         if problem.labels["cell"] != "control":
             theme, difficulty = problem.labels["cell"].split("/")
             assert theme in problem.labels["themes"] and problem.covariates["moves"] == 2
+            # Each is of the category, and from the pool that no course teaches with.
+            assert problem.labels["category"] == f"tactics.{theme}"
+            assert problem.labels["pool"] == "test"
             assert (problem.difficulty["rating"] <= 1300) == (difficulty == "easy")
     whites = {cell: sum(problem.covariates["white"] for problem in trials(fork_pin)
                         if problem.labels["cell"] == cell)
               for cell in ("fork/easy", "fork/hard", "pin/easy", "pin/hard")}
     assert len(set(whites.values())) == 1
     assert max(fork_pin.balance["spread"].values()) <= 0.2
+
+
+def test_a_design_that_takes_from_outside_the_pool_for_trials_is_told_so(tmp_path):
+    problems = [Problem(f"p{number:03d}", "-,-,- X", format="locate", target="b2",
+                        labels={"group": "ab"[number % 2],
+                                "pool": ("test", "teach", "more", "test")[number // 2 % 4]})
+                for number in range(96)]
+    save(tmp_path / "bank.jsonl", problems, {"game": "toydrop"})
+    every = built(tmp_path, design={"per_cell": 8, "runs": 1})
+    assert every.counts["of other pools"] == 48
+    assert ("- the bank keeps a pool for trials, and 48 of the problems that fit the filter "
+            "are of another pool") in every.report()
+    kept = built(tmp_path, design={"per_cell": 8, "runs": 1}, filter={"pool": "test"})
+    assert kept.counts["of other pools"] == 0 and "another pool" not in kept.report()
+    assert {problem.labels["pool"] for problem in trials(kept)} == {"test"}
+    # A bank with no pool for trials says nothing of pools.
+    bank(tmp_path)
+    assert "of other pools" not in built(tmp_path).counts
 
 
 # ---- the command --------------------------------------------------------------------------

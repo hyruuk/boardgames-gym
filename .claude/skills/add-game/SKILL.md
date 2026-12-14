@@ -22,6 +22,7 @@ Read `AGENTS.md` (the eight rules) and `docs/add-a-game.md` (the steps and the t
 - [ ] `menu` names the rules a player may change in the start menu, if any, and `uv run boardgames-play --game <Name>-v0 --ticks 60` starts.
 - [ ] `tests/test_<name>.py` tests the rules themselves: wins, draws, refusals, the notation.
 - [ ] If the game has packs: each problem's answer is proved, the packs are what `games/<name>/problems.py` writes from its seed, each pack file has a `PROVENANCE.toml` entry, and `uv run boardgames-check <name> -k problems` passes.
+- [ ] If the game has `categories.toml`: each problem that names a category names one of the file, with its stage, and `uv run boardgames-problems categories <name>` shows a count for each.
 - [ ] If the game has `judgements`: each has its words, `judge` answers `True` or `False` from the rules alone and refuses a name it does not have, and `uv run boardgames-check <name> -k judgements` passes.
 - [ ] The README's table has the game's row.
 - [ ] `uv run ruff check .` and `uv run pytest` pass.

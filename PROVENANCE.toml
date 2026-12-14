@@ -1,7 +1,9 @@
-# Every file of this repository that came from elsewhere: where from, whose it is, and the
-# licence that lets it be given on. tests/test_provenance.py refuses a file of the package
-# that is not Python and is not named here, a licence that is not in its list of open ones,
-# and a file that is no longer the bytes hashed here.
+# Every file of this repository that came from elsewhere, or that a command of the package
+# makes: where from, whose it is, and the licence that lets it be given on.
+# tests/test_provenance.py refuses a file of the package that is not Python and is not named
+# here, a licence that is not in its list of open ones, and a file that is no longer the
+# bytes hashed here. What a game's authors write by hand beside its code (categories.toml)
+# is this repository's own writing, as its code is, and is not listed.
 
 [[file]]
 path = "LICENSE"
@@ -287,7 +289,7 @@ generator = "python -m boardgames_gym.games.chess.problems"
 author = "Lichess (lichess.org), from its players' games and attempts"
 licence = "CC0-1.0"
 fetched = "2026-12-12"
-sha256 = "c988dd2f62b5daa11c271986dcfe1eccbe110d551f48422e81cd22c6eef3cb3c"
+sha256 = "81a8ff226ceb4279d4f058b7c87b5e2e59abbd0dcf9dfe03be1d1e11698fda24"
 
 [[file]]
 path = "boardgames_gym/games/chess/packs/cursor.jsonl"
@@ -299,7 +301,7 @@ generator = "python -m boardgames_gym.games.chess.problems"
 author = "Lichess (lichess.org), from its players' games and attempts"
 licence = "CC0-1.0"
 fetched = "2026-12-12"
-sha256 = "cb52704fcb5b28ba6064ccd20fb1fdf3a72966d1e495af5597caaa1cf480f1b9"
+sha256 = "943d95855651f1ad641f4677332c8bf9e0904cafe4d93fa95de1f024d24c01f3"
 
 [[file]]
 path = "boardgames_gym/games/chess/packs/mate-in-1-choice.jsonl"
@@ -311,7 +313,7 @@ generator = "python -m boardgames_gym.games.chess.problems"
 author = "Lichess (lichess.org), from its players' games and attempts"
 licence = "CC0-1.0"
 fetched = "2026-12-12"
-sha256 = "509de757ffcc181c56dab5ea4ca30e43b81757b48c4b8bc367cb96b6cace6e52"
+sha256 = "132ad7bf8914eb55ea7d45faead3640141a32d440b05753678aa4ba076b9c3f3"
 
 [[file]]
 path = "boardgames_gym/games/chess/packs/mate-in-1-judge.jsonl"
@@ -323,7 +325,7 @@ generator = "python -m boardgames_gym.games.chess.problems"
 author = "Lichess (lichess.org), from its players' games and attempts"
 licence = "CC0-1.0"
 fetched = "2026-12-12"
-sha256 = "cb6958f6baf7748fc547db1330fa325b5bae42dce2ffdaea3922cde4c3dc3321"
+sha256 = "14af95ecf9a5885e7056598c790f11b3fac4866bed34073ddcd4dfc18ca3dd50"
 
 [[file]]
 path = "boardgames_gym/games/chess/packs/mate-in-1.jsonl"
@@ -335,7 +337,7 @@ generator = "python -m boardgames_gym.games.chess.problems"
 author = "Lichess (lichess.org), from its players' games and attempts"
 licence = "CC0-1.0"
 fetched = "2026-12-12"
-sha256 = "f4098a907a0c0067a56ef85c045812640a54a4e940d91ec310c5a85262a48b96"
+sha256 = "f814ec1f85b18086a10b8a54cc51cbef9406ff3b3b7156892c5e68115def9376"
 
 [[file]]
 path = "boardgames_gym/games/chess/packs/tactics-easy.jsonl"
@@ -347,7 +349,7 @@ generator = "python -m boardgames_gym.games.chess.problems"
 author = "Lichess (lichess.org), from its players' games and attempts"
 licence = "CC0-1.0"
 fetched = "2026-12-12"
-sha256 = "23d243cdf782ec7c4017c3d4a55b646e6cae35d9b5845d237f8974e3db271dec"
+sha256 = "eb91c1c39046e879ffcfc44b7e596fe5e2510c903ea42daef2ae8374425baa8a"
 
 [[file]]
 path = "boardgames_gym/games/chess/packs/tactics-hard.jsonl"
@@ -359,7 +361,7 @@ generator = "python -m boardgames_gym.games.chess.problems"
 author = "Lichess (lichess.org), from its players' games and attempts"
 licence = "CC0-1.0"
 fetched = "2026-12-12"
-sha256 = "88a3d78ae9537fa965893e3d3572406b121607dfcd9864cb5ff792adfd6176ee"
+sha256 = "d93015b9a485ace5e1c783767436af450cb18d28463b87548fd2bd9333fb95c6"
 
 [[file]]
 path = "boardgames_gym/games/chess/packs/tactics-medium.jsonl"
@@ -371,7 +373,7 @@ generator = "python -m boardgames_gym.games.chess.problems"
 author = "Lichess (lichess.org), from its players' games and attempts"
 licence = "CC0-1.0"
 fetched = "2026-12-12"
-sha256 = "16701e50145c9f0bb3072f7fa694fbcb92f569e0a49bd3e6c2d0835f7e77ece3"
+sha256 = "4578d5702bb563e3f2e0313a44ce7c9136da9d4a8495afa4c3e625e3d008a3c6"
 
 [[file]]
 path = "boardgames_gym/games/go/packs/capture-5x5.jsonl"

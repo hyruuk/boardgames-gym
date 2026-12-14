@@ -34,7 +34,7 @@ include = ["boardgames_gym*"]
 
 [tool.setuptools.package-data]
 boardgames_gym = ["fonts/*.ttf", "fonts/LICENSE-DejaVu", "fonts/*-OFL.txt", "games/*/packs/*.jsonl",
-                  "games/*/packs/*.jsonl.gz", "games/*/packs/*.toml",
+                  "games/*/packs/*.jsonl.gz", "games/*/packs/*.toml", "games/*/*.toml",
                   "games/*/assets/*/*.png", "games/*/assets/*/*.svg"]
 
 [dependency-groups]

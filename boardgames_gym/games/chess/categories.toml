@@ -1,0 +1,502 @@
+# The categories of chess problems.
+#
+# A puzzle of Lichess's database takes the first category below that has one of its themes
+# (`themes`), so a narrow category stands before a wide one: a smothered mate in two is a
+# smothered mate, and a fork in a rook endgame is a fork. `stage` is the stage of the course
+# that teaches the category, and `teaches` the sentences of its lesson.
+
+# ---- special moves, as the point of a combination -------------------------------------
+
+[[category]]
+id = "special.underpromotion"
+stage = 7
+title = "The underpromotion"
+teaches = ["A pawn on the last rank can become a knight, a rook or a bishop, not only a queen.",
+           "A knight gives a check that a queen cannot give. A rook or a bishop can avoid a stalemate."]
+themes = ["underPromotion"]
+
+[[category]]
+id = "special.en-passant"
+stage = 8
+title = "Taking en passant"
+teaches = ["A pawn that has just moved two squares can be taken as if it had moved one.",
+           "Only a pawn beside it can take it so, and only on the very next move."]
+themes = ["enPassant"]
+
+[[category]]
+id = "special.castling"
+stage = 8
+title = "Castling as a weapon"
+teaches = ["Castling moves the king two squares and brings a rook to its other side, in one move.",
+           "It can be the move of a combination: the rook comes with a threat, or the king leaves a danger."]
+themes = ["castling"]
+
+# ---- mates with a name ----------------------------------------------------------------
+
+[[category]]
+id = "mate.smothered"
+stage = 5
+title = "The smothered mate"
+teaches = ["A knight gives check, and the king has no square to go to.",
+           "Its own pieces stand all around it."]
+themes = ["smotheredMate"]
+
+[[category]]
+id = "mate.back-rank"
+stage = 5
+title = "The back-rank mate"
+teaches = ["A king on its first rank, behind its own pawns, has no square in front of it.",
+           "A rook or a queen that gives check along that rank mates it."]
+themes = ["backRankMate"]
+
+[[category]]
+id = "mate.anastasia"
+stage = 5
+title = "Anastasia's mate"
+teaches = ["The king is at the side of the board, with one of its own pieces next to it.",
+           "A knight takes the squares it could go to, and a rook or the queen gives check along the edge."]
+themes = ["anastasiaMate"]
+
+[[category]]
+id = "mate.arabian"
+stage = 5
+title = "The Arabian mate"
+teaches = ["The king is in the corner.",
+           "A rook gives check next to it. A knight guards the rook and takes the king's last square."]
+themes = ["arabianMate"]
+
+[[category]]
+id = "mate.boden"
+stage = 5
+title = "Boden's mate"
+teaches = ["Two bishops work on diagonals that cross: one gives check, the other takes squares next to the king.",
+           "The king's own pieces take away its other squares."]
+themes = ["bodenMate"]
+
+[[category]]
+id = "mate.double-bishop"
+stage = 5
+title = "The mate with two bishops"
+teaches = ["Two bishops work on diagonals that run side by side: one gives check, the other takes squares next to the king.",
+           "The king's own pieces take away its other squares."]
+themes = ["doubleBishopMate"]
+
+[[category]]
+id = "mate.dovetail"
+stage = 5
+title = "The dovetail mate"
+teaches = ["The queen gives check from a square diagonally next to the king.",
+           "The only two squares she leaves it are taken by its own pieces."]
+themes = ["dovetailMate"]
+
+[[category]]
+id = "mate.swallows-tail"
+stage = 5
+title = "The swallow's tail mate"
+teaches = ["The queen gives check from the square straight next to the king.",
+           "The two squares behind it, one on each side, are taken by its own pieces."]
+themes = ["swallowstailMate"]
+
+[[category]]
+id = "mate.hook"
+stage = 5
+title = "The hook mate"
+teaches = ["A rook gives check next to the king. A knight guards the rook, and a pawn guards the knight.",
+           "One of the king's own pawns takes away its last square."]
+themes = ["hookMate"]
+
+[[category]]
+id = "mate.kill-box"
+stage = 5
+title = "The box mate"
+teaches = ["A rook gives check next to the king, and the queen guards the rook.",
+           "The queen also takes the squares the king could run to: it is caught in a box of three by three."]
+themes = ["killBoxMate"]
+
+[[category]]
+id = "mate.vukovic"
+stage = 5
+title = "Vukovic's mate"
+teaches = ["A rook gives check next to a king at the edge of the board, and another piece guards the rook.",
+           "A knight takes the squares beside the king."]
+themes = ["vukovicMate"]
+
+[[category]]
+id = "mate.opera"
+stage = 5
+title = "The opera mate"
+teaches = ["A rook gives check along the back rank, and a bishop guards it.",
+           "The king cannot take the rook, and its own pieces are in its way."]
+themes = ["operaMate"]
+
+[[category]]
+id = "mate.pillsbury"
+stage = 5
+title = "Pillsbury's mate"
+teaches = ["A rook gives the check.",
+           "A bishop takes the squares the king could go to, and the king's own pieces are in its way."]
+themes = ["pillsburysMate"]
+
+[[category]]
+id = "mate.morphy"
+stage = 5
+title = "Morphy's mate"
+teaches = ["A bishop gives the check.",
+           "A rook takes the squares the king could go to."]
+themes = ["morphysMate"]
+
+[[category]]
+id = "mate.blind-swine"
+stage = 5
+title = "The mate of the two rooks"
+teaches = ["Two rooks stand side by side, and each guards the other.",
+           "One gives check next to the king, and the king has no square left."]
+themes = ["blindSwineMate"]
+
+[[category]]
+id = "mate.balestra"
+stage = 5
+title = "The Balestra mate"
+teaches = ["A bishop gives the check.",
+           "The queen, from a distance, takes every square the king could go to."]
+themes = ["balestraMate"]
+
+[[category]]
+id = "mate.corner"
+stage = 5
+title = "The corner mate"
+teaches = ["A rook or the queen holds the line next to the king, and the king's own pieces take its other squares.",
+           "A knight gives the check that mates it."]
+themes = ["cornerMate"]
+
+[[category]]
+id = "mate.epaulette"
+stage = 5
+title = "The epaulette mate"
+teaches = ["Two of the king's own pieces stand beside it, one on each side, like epaulettes.",
+           "They take away its squares to the side, and the queen takes the rest."]
+themes = ["epauletteMate"]
+
+[[category]]
+id = "mate.triangle"
+stage = 5
+title = "The triangle mate"
+teaches = ["The queen and a rook stand on one line with one square between them, each one square from the king.",
+           "The three make a triangle, and the king has no square."]
+themes = ["triangleMate"]
+
+# ---- mates by their length ------------------------------------------------------------
+
+[[category]]
+id = "mate.in-1"
+stage = 2
+title = "Mate in one"
+teaches = ["Checkmate ends the game: the king is in check, and no move ends the check.",
+           "Look at each check you can give. One of them leaves no answer."]
+themes = ["mateIn1"]
+
+[[category]]
+id = "mate.in-2"
+stage = 5
+title = "Mate in two"
+teaches = ["Mate in two: after your first move, every answer allows a mate.",
+           "Start with the checks: a check leaves the fewest answers."]
+themes = ["mateIn2"]
+
+[[category]]
+id = "mate.in-3"
+stage = 5
+title = "Mate in three"
+teaches = ["Mate in three: you move and they answer, twice, and your third move mates.",
+           "Look for the moves that force an answer: checks first, then threats of mate."]
+themes = ["mateIn3"]
+
+[[category]]
+id = "mate.in-4"
+stage = 9
+title = "Mate in four"
+teaches = ["Mate in four: a long line in which every move forces the next.",
+           "At each step, find the move that leaves the fewest answers."]
+themes = ["mateIn4"]
+
+[[category]]
+id = "mate.in-5"
+stage = 9
+title = "Mate in five or more"
+teaches = ["Mate in five moves or more: the longest lines.",
+           "At each step, find the move that leaves the fewest answers."]
+themes = ["mateIn5"]
+
+# ---- tactics, the narrow ones first ---------------------------------------------------
+
+[[category]]
+id = "tactics.double-check"
+stage = 4
+title = "The double check"
+teaches = ["A piece moves and gives check, and the piece behind it gives check too.",
+           "The king must move: nothing can block two checks at once, or take both pieces."]
+themes = ["doubleCheck"]
+
+[[category]]
+id = "tactics.discovered-check"
+stage = 4
+title = "The discovered check"
+teaches = ["A piece moves away, and the piece behind it gives check.",
+           "The piece that moved may take or attack anything: the check is answered first."]
+themes = ["discoveredCheck"]
+
+[[category]]
+id = "tactics.x-ray"
+stage = 6
+title = "The x-ray"
+teaches = ["A rook, a bishop or the queen acts through a piece that stands on its line.",
+           "It attacks or guards the square behind that piece."]
+themes = ["xRayAttack"]
+
+[[category]]
+id = "tactics.interference"
+stage = 6
+title = "Interference"
+teaches = ["A piece is put on the line between two enemy pieces.",
+           "The one no longer guards the other, or the square it watched."]
+themes = ["interference"]
+
+[[category]]
+id = "tactics.intermezzo"
+stage = 6
+title = "The move in between"
+teaches = ["A move is expected, such as taking back. Another move comes first.",
+           "It is a check or a threat that must be answered. The expected move comes after it."]
+themes = ["intermezzo"]
+
+[[category]]
+id = "tactics.clearance"
+stage = 6
+title = "Clearance"
+teaches = ["A piece leaves its square, often with a threat.",
+           "The square or the line that it leaves is what another piece needed."]
+themes = ["clearance"]
+
+[[category]]
+id = "tactics.capturing-defender"
+stage = 6
+title = "Taking the defender"
+teaches = ["A piece is safe only because another guards it.",
+           "Take the guard, and the piece can be taken."]
+themes = ["capturingDefender"]
+
+[[category]]
+id = "tactics.trapped-piece"
+stage = 6
+title = "The trapped piece"
+teaches = ["A piece that has no safe square to go to is trapped.",
+           "Attack it, and it is lost."]
+themes = ["trappedPiece"]
+
+[[category]]
+id = "tactics.skewer"
+stage = 4
+title = "The skewer"
+teaches = ["A rook, a bishop or the queen attacks two pieces on one line.",
+           "The one in front is worth more: it moves away, and the one behind is taken."]
+themes = ["skewer"]
+
+[[category]]
+id = "tactics.pin"
+stage = 4
+title = "The pin"
+teaches = ["A piece is pinned when a piece worth more stands behind it on a line of attack.",
+           "It cannot move without loss. So it guards nothing, and it can be attacked again."]
+themes = ["pin"]
+
+[[category]]
+id = "tactics.fork"
+stage = 4
+title = "The fork"
+teaches = ["One piece attacks two at once.",
+           "The other side can save only one."]
+themes = ["fork"]
+
+[[category]]
+id = "tactics.discovered-attack"
+stage = 4
+title = "The discovered attack"
+teaches = ["A piece moves away, and the piece behind it attacks.",
+           "The piece that moved makes a threat of its own: two threats with one move."]
+themes = ["discoveredAttack"]
+
+[[category]]
+id = "tactics.deflection"
+stage = 6
+title = "Deflection"
+teaches = ["A piece has a duty: it guards a piece or a square.",
+           "A threat or a sacrifice draws it away, and what it guarded falls."]
+themes = ["deflection"]
+
+[[category]]
+id = "tactics.attraction"
+stage = 6
+title = "Attraction"
+teaches = ["A sacrifice draws a piece, often the king, onto a square.",
+           "On that square a fork, a pin or a mate works against it."]
+themes = ["attraction"]
+
+[[category]]
+id = "tactics.hanging-piece"
+stage = 3
+title = "The hanging piece"
+teaches = ["A piece hangs when nothing guards it, or when it can be taken for less than it is worth.",
+           "Take it."]
+themes = ["hangingPiece"]
+
+[[category]]
+id = "tactics.sacrifice"
+stage = 6
+title = "The sacrifice"
+teaches = ["Material is given up for more a few moves later: a mate, or more material back.",
+           "Count to the end of the line before you give."]
+themes = ["sacrifice"]
+
+# ---- moves that are no tactic ---------------------------------------------------------
+
+[[category]]
+id = "strategy.zugzwang"
+stage = 7
+title = "Zugzwang"
+teaches = ["Zugzwang: every move that the side to move has makes its position worse.",
+           "Make a move that keeps everything, and leave the other side to move."]
+themes = ["zugzwang"]
+
+[[category]]
+id = "strategy.quiet-move"
+stage = 8
+title = "The quiet move"
+teaches = ["A quiet move gives no check and takes nothing.",
+           "It makes a threat that cannot be met."]
+themes = ["quietMove"]
+
+[[category]]
+id = "strategy.defensive-move"
+stage = 8
+title = "The defensive move"
+teaches = ["The position is under attack.",
+           "One exact move holds it. The others lose material, or more."]
+themes = ["defensiveMove"]
+
+# ---- attacks on the king --------------------------------------------------------------
+
+[[category]]
+id = "attack.f2-f7"
+stage = 8
+title = "The attack on f7 and f2"
+teaches = ["At the start, only the king guards the pawn in front of its bishop.",
+           "An early attack goes there: on f7, or on f2."]
+themes = ["attackingF2F7"]
+
+[[category]]
+id = "attack.kingside"
+stage = 8
+title = "The attack on the short side"
+teaches = ["The king has castled on the short side.",
+           "Pieces are brought against it, and the pawns in front of it are broken up."]
+themes = ["kingsideAttack"]
+
+[[category]]
+id = "attack.queenside"
+stage = 8
+title = "The attack on the long side"
+teaches = ["The king has castled on the long side.",
+           "Pieces are brought against it, and the pawns in front of it are broken up."]
+themes = ["queensideAttack"]
+
+[[category]]
+id = "attack.exposed-king"
+stage = 8
+title = "The exposed king"
+teaches = ["A king with few of its own pieces and pawns around it is exposed.",
+           "Checks and threats come one after another."]
+themes = ["exposedKing"]
+
+# ---- endgames -------------------------------------------------------------------------
+
+[[category]]
+id = "endgame.pawn"
+stage = 7
+title = "Pawn endgames"
+teaches = ["Only kings and pawns are left.",
+           "The king is a strong piece now: it goes in front of its pawn, and one move can decide the race."]
+themes = ["pawnEndgame"]
+
+[[category]]
+id = "endgame.knight"
+stage = 7
+title = "Knight endgames"
+teaches = ["Kings, knights and pawns are left.",
+           "A knight is slow: a pawn far away at the side of the board can outrun it."]
+themes = ["knightEndgame"]
+
+[[category]]
+id = "endgame.bishop"
+stage = 7
+title = "Bishop endgames"
+teaches = ["Kings, bishops and pawns are left.",
+           "A bishop sees the squares of one colour only."]
+themes = ["bishopEndgame"]
+
+[[category]]
+id = "endgame.rook"
+stage = 7
+title = "Rook endgames"
+teaches = ["Kings, rooks and pawns are left.",
+           "A rook belongs behind a passed pawn, and on open lines where it attacks."]
+themes = ["rookEndgame"]
+
+[[category]]
+id = "endgame.queen"
+stage = 7
+title = "Queen endgames"
+teaches = ["Kings, queens and pawns are left.",
+           "The queen gives many checks: a king needs shelter from them."]
+themes = ["queenEndgame"]
+
+[[category]]
+id = "endgame.queen-rook"
+stage = 7
+title = "Endgames of queen and rook"
+teaches = ["Queens, rooks and pawns are left.",
+           "The kings are in danger even with few pieces on the board."]
+themes = ["queenRookEndgame"]
+
+[[category]]
+id = "endgame.promotion"
+stage = 7
+title = "Promotion"
+teaches = ["A pawn that reaches the last rank becomes a queen.",
+           "Getting it there wins, and the threat of it ties pieces down."]
+themes = ["promotion"]
+
+[[category]]
+id = "endgame.advanced-pawn"
+stage = 7
+title = "The pawn far up the board"
+teaches = ["A pawn close to the last rank is a danger in itself.",
+           "Pieces must watch it, and tactics appear around it."]
+themes = ["advancedPawn"]
+
+# ---- the rest -------------------------------------------------------------------------
+
+[[category]]
+id = "opening.tactics"
+stage = 8
+title = "Tactics in the opening"
+teaches = ["The game has just begun, and pieces still stand on their first squares.",
+           "A mistake in the first moves can be punished at once."]
+themes = ["opening"]
+
+[[category]]
+id = "calculation"
+stage = 9
+title = "Calculation"
+teaches = ["No pattern with a name gives the answer here.",
+           "Look at each check, each capture and each threat, and count the line to its end."]
+themes = ["mate", "crushing", "advantage", "equality"]

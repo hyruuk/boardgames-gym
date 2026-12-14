@@ -49,19 +49,58 @@ def test_chess_ships_its_packs_each_in_the_public_domain_and_from_lichess():
     assert len({pack.header["source_sha256"] for pack in PACKS.values()}) == 1
 
 
-def test_the_core_bank_has_up_to_two_hundred_puzzles_a_theme_and_band():
+def test_a_puzzle_takes_the_first_category_that_has_one_of_its_themes():
+    def category_of(*themes):
+        fits = generator.fitted(themes)
+        return fits and (fits[0].id, fits[1])
+
+    # A narrow category comes before a wide one.
+    assert category_of("fork", "mateIn2", "smotheredMate") == ("mate.smothered", "smotheredMate")
+    assert category_of("mateIn2", "fork", "short") == ("mate.in-2", "mateIn2")
+    assert category_of("endgame", "rookEndgame", "fork") == ("tactics.fork", "fork")
+    assert category_of("advancedPawn", "rookEndgame", "crushing") == ("endgame.rook",
+                                                                      "rookEndgame")
+    assert category_of("sacrifice", "deflection") == ("tactics.deflection", "deflection")
+    # What has no theme with a name is calculation, by its goal.
+    assert category_of("advantage", "middlegame", "short") == ("calculation", "advantage")
+    assert category_of("middlegame") is None
+
+
+def test_the_core_bank_has_each_category_in_bands_of_ratings_and_one_category_a_puzzle():
     core = PACKS["core"].problems
-    cells = Counter((problem.labels["theme"], problem.labels["band"]) for problem in core)
-    assert 20_000 <= len(core) <= 30_000 and max(cells.values()) == generator.PER_CELL
-    assert {theme for theme, _ in cells} == set(generator.THEMES)
+    cells = Counter((problem.labels["category"], problem.labels["band"]) for problem in core)
+    assert 40_000 <= len(core) <= 90_000 and max(cells.values()) == generator.PER_CELL
+    assert {category for category, _ in cells} == {category.id
+                                                   for category in generator.categories()}
     assert {band for _, band in cells} == set(generator.BANDS)
+    assert len({problem.id for problem in core}) == len(core)
     for problem in core[::97]:
-        rating = problem.difficulty["rating"]
-        assert problem.labels["band"] <= rating < problem.labels["band"] + 200
-        assert problem.labels["theme"] in problem.labels["themes"]
+        labels, rating = problem.labels, problem.difficulty["rating"]
+        assert labels["band"] <= rating < labels["band"] + 200
+        category, theme = generator.fitted(labels["themes"])
+        assert (labels["category"], labels["stage"], labels["theme"]) == (
+            category.id, category.stage, theme)
         assert problem.difficulty["plays"] >= 1000 and problem.difficulty["deviation"] <= 80
         assert (problem.format, len(problem.setup), problem.any_win) == ("play", 1, True)
         assert problem.base_id == f"lichess/{problem.id}"
+
+
+def test_half_of_the_core_bank_is_kept_for_trials_and_a_pool_follows_from_the_id():
+    core = PACKS["core"].problems
+    pools = Counter(problem.labels["pool"] for problem in core)
+    assert set(pools) == {"test", "teach", "more"}
+    assert 0.48 < pools["test"] / len(core) < 0.52
+    assert 0.15 < pools["teach"] / len(core) < 0.185
+    assert all(problem.labels["pool"] == generator.pool_of(problem.id) for problem in core)
+    # In each category that is large enough to tell, too.
+    sizes = Counter(problem.labels["category"] for problem in core)
+    kept = Counter(problem.labels["category"] for problem in core
+                   if problem.labels["pool"] == "test")
+    for category, size in sizes.items():
+        if size >= 300:
+            assert 0.4 < kept[category] / size < 0.6, category
+    # The smaller packs have no pool: they are no part of the bank.
+    assert not any("pool" in problem.labels for problem in PACKS["mate-in-1"].problems)
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -73,9 +112,12 @@ def test_python_chess_takes_every_position_and_plays_every_line(name):
         assert problem.covariates["pieces"] == len(board.piece_map())
         for move in problem.line:
             board.push_uci(move)
-        if problem.format == "play" and problem.labels["theme"].startswith("mateIn"):
+        if problem.format == "play" and problem.labels["category"].startswith("mate."):
             assert board.is_checkmate(), f"{problem.id}: its line does not end in mate"
-            assert len(problem.line) == 2 * int(problem.labels["theme"][-1]) - 1
+        if problem.format == "play" and problem.labels["theme"].startswith("mateIn"):
+            moves, longest = (len(problem.line) + 1) // 2, int(problem.labels["theme"][-1])
+            # Lichess's last theme of the kind, mate in five, is mate in five or more.
+            assert moves == longest or (longest == 5 and moves > 5)
 
 
 def test_the_puzzles_to_play_are_three_hundred_a_pack_by_theme_and_by_rating():
@@ -146,8 +188,8 @@ def test_a_database_file_cut_short_is_refused_and_so_is_another_file(tmp_path):
     whole = tmp_path / "whole.csv.zst"
     subprocess.run(["zstd", "-q", "-o", str(whole)], input=rows.encode(), check=True)
     kept = generator.chosen(whole)
-    assert list(kept) == [("hangingPiece", 1800)]
-    assert len(kept["hangingPiece", 1800]) == 3 * generator.PER_CELL
+    assert list(kept) == [("tactics.hanging-piece", 1800)]
+    assert len(kept["tactics.hanging-piece", 1800]) == 3 * generator.PER_CELL
     cut = tmp_path / "cut.csv.zst"
     cut.write_bytes(whole.read_bytes()[:-40])
     with pytest.raises(RuntimeError, match="did not read .* to its end"):

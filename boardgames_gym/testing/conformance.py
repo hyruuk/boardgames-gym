@@ -25,6 +25,7 @@ from ..core.picks import pick_tree, reading_order
 from ..core.rng import Draws, mix
 from ..env import BoardEnv
 from ..game import CHANCE, Game, as_piece, envs, make_game
+from ..problems.categories import categories_of, check_labels
 from ..problems.files import check_all, find, packs_for
 from ..render.draw import check_painter
 from ..render.layout import FRAME_SIZE, make_layout
@@ -451,8 +452,15 @@ def check_scene(env_id: str) -> None:
 
 def check_problems(env_id: str) -> None:
     """Every problem of the game's packs is passed by its solution, failed by doing nothing,
-    and failed by a wrong answer (of a large pack, :data:`SAMPLE` problems spread over it)."""
-    for name in packs_for(_game(env_id)):
+    and failed by a wrong answer (of a large pack, :data:`SAMPLE` problems spread over it).
+    A problem that names a category names one that the game lists, with its stage."""
+    game = _game(env_id)
+    listed = categories_of(game)
+    for name, pack in packs_for(game).items():
+        try:
+            check_labels(listed, pack.problems)
+        except ValueError as error:
+            raise AssertionError(f"pack {name}: {error}") from None
         prove(env_id, name)
 
 

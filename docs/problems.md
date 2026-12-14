@@ -127,13 +127,13 @@ Chess's packs come from [Lichess's puzzle database](https://database.lichess.org
 
 | Pack | Problems |
 |---|---|
-| `core` | 26,027 puzzles to play: up to 200 of each of fifteen themes (mates in one to three, back-rank mates, forks, pins, skewers, discovered attacks, hanging pieces, deflections, attractions, sacrifices, trapped pieces, promotions, endgames) in each of ten bands of ratings from 600 to 2600. The bank that trial designs draw from |
+| `core` | 66,740 puzzles to play: up to 150 of each of sixty [categories](#categories) in each of ten bands of ratings from 600 to 2600. The bank that the course and the trial designs draw from |
 | `mate-in-1`, `tactics-easy`, `tactics-medium`, `tactics-hard` | 300 puzzles to play each: mates in one; every theme, rated under 1200, 1200 to 1800, and 1800 or more |
 | `mate-in-1-choice` | 300 choices: the one mating move among three moves that do not mate, checks first, then captures. `checks_offered` says how many of the four moves give check |
 | `mate-in-1-judge` | 300 judgements, "Can the side to move give checkmate with one move?": 150 positions where it can and 150 where it cannot, paired by how many pieces are on the board. Of those where it cannot, 75 are mates in two, which look like mates in one, and 75 are other tactics |
 | `cursor` | 100 `locate` problems on the positions of puzzles |
 
-Each puzzle keeps its Lichess id, rating, rating deviation and number of attempts (`difficulty`), its themes (`labels`), and what a design may match it on (`covariates`: pieces on the board, legal moves, material, side to move, moves in the solution, whether the first one captures or checks). As on Lichess, a position starts one move before the puzzle, with the opponent's move played first, and any move that mates at once is right. Only puzzles tried at least 1,000 times, with a popularity of 80 or more and a settled rating, are taken. No puzzle of the smaller packs is in `core`.
+Each puzzle keeps its Lichess id, rating, rating deviation and number of attempts (`difficulty`), its category and its themes (`labels`), and what a design may match it on (`covariates`: pieces on the board, legal moves, material, side to move, moves in the solution, whether the first one captures or checks). As on Lichess, a position starts one move before the puzzle, with the opponent's move played first, and any move that mates at once is right. Only puzzles tried at least 1,000 times, with a popularity of 80 or more and a settled rating, are taken. No puzzle of the smaller packs is in `core`.
 
 The files are what `python -m boardgames_gym.games.chess.problems lichess_db_puzzle.csv.zst` writes from the copy of the database whose SHA-256 each pack's header gives (`source_sha256`); python-chess checks every position and plays every solution. Lichess replaces its file every month, so that copy, the file of 1 December 2026, is kept as a [release of this repository](https://github.com/hyruuk/boardgames-gym/releases/tag/lichess-puzzles-2026-12-01). The command needs the `zstd` command to read it.
 
@@ -148,6 +148,47 @@ Go's packs are made by this repository from games played at random, more often w
 | `cursor-7x7` | 50 `locate` problems |
 
 A pack names its board's size and no other rule, and its positions start with nothing captured, so the 7 by 7 packs are for `CaptureGo-v0` and for `Go-v0` made with `size=7` alike; `Go-v0` as it is plays the 9 by 9 packs. Each problem has the stones on the board, the points that can be played, who moves, the chains in atari of each side (`covariates`), and how many stones its solution captures (`target`). No position is in two packs. The files are what `python -m boardgames_gym.games.go.problems` writes from its seed.
+
+## Categories
+
+A bank says what each of its problems is about: the problem's `labels` name one `category`, and the `stage` of the course that teaches it. A game lists its categories in `categories.toml`, beside its code:
+
+```toml
+[[category]]
+id = "tactics.fork"
+stage = 4
+title = "The fork"
+teaches = ["One piece attacks two at once.", "The other side can save only one."]
+themes = ["fork"]
+```
+
+`teaches` holds the sentences of the category's lesson. `themes` is a key of chess's own: the Lichess themes that put a puzzle in the category. A puzzle takes the first category of the file that has one of its themes, so the narrow ones come first: a smothered mate in two is a smothered mate, and a fork in a rook endgame is a fork. A puzzle keeps the theme by which it fitted (`theme`) and every theme Lichess gives it (`themes`).
+
+Chess has sixty categories:
+
+| Stage | Categories |
+|---|---|
+| 2 | Mate in one |
+| 3 | The hanging piece |
+| 4 | The fork, the pin, the skewer, the discovered attack, the discovered check, the double check |
+| 5 | The back-rank mate, the smothered mate and seventeen more mates with a name; mate in two, mate in three |
+| 6 | Taking the defender, deflection, attraction, interference, clearance, the move in between, the x-ray, the trapped piece, the sacrifice |
+| 7 | Pawn, knight, bishop, rook and queen endgames, endgames of queen and rook, promotion, the pawn far up the board, zugzwang, the underpromotion |
+| 8 | The attack on the short side, on the long side and on f7, the exposed king, the quiet move, the defensive move, tactics in the opening, taking en passant, castling |
+| 9 | Mate in four, mate in five or more, and calculation: the puzzles that have no theme with a name |
+
+A problem of the bank is also in one pool (`labels.pool`), which follows from its id alone:
+
+| Pool | Share | What it is for |
+|---|---|---|
+| `teach` | a sixth | The course |
+| `more` | a third | Practice beside the course |
+| `test` | half | Trials: a design that takes `pool = "test"` shows no participant a problem they have practised ([trials.md](trials.md)) |
+
+```bash
+boardgames-problems categories chess            # each category, with its problems in each pool
+boardgames-problems categories chess --words    # and the sentences that teach it
+```
 
 ## See and prove packs
 

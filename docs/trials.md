@@ -17,11 +17,12 @@ longest_streak = 3        # at most three trials of one cell in a row
 controls = 4              # locate trials a run: the presses of a move, and no chess
 
 [filter]
+pool = "test"             # the half of the bank that no course teaches with
 moves = 2                 # the participant plays two moves
 
 [[factor]]
-name = "theme"
-levels = { fork = { themes = "fork" }, pin = { themes = "pin" } }
+name = "category"
+levels = { fork = { category = "tactics.fork" }, pin = { category = "tactics.pin" } }
 
 [[factor]]
 name = "difficulty"
@@ -32,7 +33,7 @@ same = ["white"]                          # as many positions with white to move
 close = { pieces = 0.2, legal = 0.2 }     # pieces on the board, and legal moves
 ```
 
-The two factors are crossed into four cells: `fork/easy`, `fork/hard`, `pin/easy`, `pin/hard`. Each gets twelve puzzles from chess's `core` bank, six a run.
+The two factors are crossed into four cells: `fork/easy`, `fork/hard`, `pin/easy`, `pin/hard`. Each gets twelve puzzles from the pool of chess's `core` bank that is kept for trials, six a run.
 
 | Key | Meaning |
 |---|---|
@@ -55,10 +56,12 @@ A condition names something a problem has and says what it has to be.
 | Written | A problem meets it when |
 |---|---|
 | `moves = 2` | It has that value |
-| `theme = ["mateIn1", "mateIn2"]` | It has one of the values |
+| `category = ["mate.in-1", "mate.in-2"]` | It has one of the values |
 | `rating = { min = 900, max = 1300 }` | Its number is in the range, the ends included. `min` or `max` can be left out |
 
 What can be named: `format`, `answer` (of a `judge` problem), and every entry of a problem's `difficulty`, `covariates` and `labels`. Where the problem has a list, as chess puzzles have for `themes`, one item of the list has to fit. `boardgames-problems show Chess-v0 core <id>` shows what one problem has.
+
+Two labels are worth a place in most designs. `category` says what a problem is about: each problem of a bank has one, and `boardgames-problems categories chess` lists them ([problems.md](problems.md#categories)). `pool` says what a problem is kept for. With `pool = "test"` a design takes only the half of the bank that no course teaches with and no practice pack shows, so a trial is new to every participant, whatever they have practised. A design that takes from another pool of such a bank is told so in its report.
 
 ## What the cells are alike in
 
@@ -83,7 +86,8 @@ per_cell = 20
 runs = 2
 
 [filter]
-theme = ["mateIn1", "mateIn2"]
+pool = "test"
+category = ["mate.in-1", "mate.in-2"]
 
 [[factor]]
 name = "answer"

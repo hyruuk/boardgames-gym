@@ -12,7 +12,8 @@ runs = 2
 longest_streak = 3
 
 [filter]
-theme = ["mateIn1", "mateIn2"]
+pool = "test"
+category = ["mate.in-1", "mate.in-2"]
 rating = { min = 800, max = 1600 }
 
 [[factor]]

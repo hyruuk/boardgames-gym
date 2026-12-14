@@ -2,6 +2,9 @@
 packs of trials by design.
 
     boardgames-problems list [NAME]             the packs of every env, or of a game or an env
+    boardgames-problems categories NAME [--words]
+                                                a game's categories by stage, with the problems
+                                                its packs have of each
     boardgames-problems show ENV_ID PACK [ID]   a pack's header and counts, or one problem
     boardgames-problems check ENV_ID [PACK...]  play every problem: its solution passes it,
                                                 doing nothing fails it, a wrong answer fails it
@@ -23,6 +26,7 @@ from pathlib import Path
 from ..game import envs, make_game
 from ..testing.conformance import env_ids, prove
 from . import design as designs
+from .categories import categories_of
 from .files import find, packs_for
 
 
@@ -42,6 +46,42 @@ def _list(names: list[str]) -> int:
     return 0
 
 
+def _categories(names: list[str], words: bool) -> int:
+    """Print each game's categories by stage: for each, how many problems of the game's
+    packs name it and in which pools, its title, and with ``words`` its sentences."""
+    seen = set()
+    for env_id in env_ids(*names):
+        game = _game(env_id)
+        listed = categories_of(game)
+        if game.name in seen or not listed:
+            continue
+        seen.add(game.name)
+        counts: Counter = Counter()
+        pools: dict[str, Counter] = {}
+        for pack in packs_for(game).values():
+            for problem in pack.problems:
+                named = problem.labels.get("category")
+                counts[named] += 1
+                if "pool" in problem.labels:
+                    pools.setdefault(named, Counter())[problem.labels["pool"]] += 1
+        print(f"{game.name}: {len(listed)} categories; {sum(counts.values()) - counts[None]} "
+              f"problems of its packs have one")
+        for stage in sorted({category.stage for category in listed}):
+            print(f"stage {stage}")
+            for category in listed:
+                if category.stage != stage:
+                    continue
+                in_pools = ", ".join(f"{pool} {count}" for pool, count
+                                     in sorted(pools.get(category.id, {}).items()))
+                print(f"  {category.id:28} {counts[category.id]:6}  {category.title}"
+                      + (f"  (in pools: {in_pools})" if in_pools else ""))
+                for sentence in category.teaches if words else ():
+                    print(f"      {sentence}")
+    if not seen:
+        print("no game named here lists categories")
+    return 0
+
+
 def _show(env_id: str, pack_name: str, problem_id: str | None) -> int:
     pack = find(_game(env_id), pack_name)
     if problem_id is not None:
@@ -49,7 +89,7 @@ def _show(env_id: str, pack_name: str, problem_id: str | None) -> int:
         return 0
     print(json.dumps({"name": pack.name, "sha256": pack.sha256, "problems": len(pack.problems),
                       **pack.header}, indent=2))
-    for key in ("format", "labels.theme", "labels.family"):
+    for key in ("format", "labels.category", "labels.family", "labels.pool"):
         field, _, inner = key.partition(".")
         counted = Counter(str(getattr(problem, field).get(inner)) if inner
                           else problem.format for problem in pack.problems)
@@ -68,10 +108,11 @@ def _check(env_id: str, pack_names: list[str]) -> int:
             count = prove(env_id, name, every=True)
         except (AssertionError, ValueError) as error:
             failed += 1
-            print(f"FAILED  {name}: {error}")
+            print(f"FAILED  {name}: {error}", flush=True)
         else:
+            # A large pack takes minutes: each line is written when its pack is done.
             print(f"ok      {name}: {count} problems, each passed by its solution, failed by "
-                  f"doing nothing and by a wrong answer")
+                  f"doing nothing and by a wrong answer", flush=True)
     return 1 if failed else 0
 
 
@@ -99,6 +140,11 @@ def main(arguments: list[str] | None = None) -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("list", help="the packs of every env, or of a game or an env")
     listing.add_argument("names", nargs="*", metavar="NAME")
+    sorting = commands.add_parser(
+        "categories", help="a game's categories by stage, with the problems of each")
+    sorting.add_argument("names", nargs="+", metavar="NAME", help="a game or an env id")
+    sorting.add_argument("--words", action="store_true",
+                         help="also print the sentences that teach each category")
     showing = commands.add_parser("show", help="a pack's header and counts, or one problem")
     showing.add_argument("env_id")
     showing.add_argument("pack")
@@ -119,6 +165,8 @@ def main(arguments: list[str] | None = None) -> None:
     try:
         if options.command == "list":
             code = _list(options.names)
+        elif options.command == "categories":
+            code = _categories(options.names, options.words)
         elif options.command == "show":
             code = _show(options.env_id, options.pack, options.problem)
         elif options.command == "design":

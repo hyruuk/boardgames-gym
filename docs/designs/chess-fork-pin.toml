@@ -1,4 +1,4 @@
-# Forks and pins, easy and hard: four cells that differ in theme and in rating, and are alike
+# Forks and pins, easy and hard: four cells that differ in category and in rating, and are alike
 # in who is to move, in how long the solution is, and in how full the board is.
 
 [design]
@@ -11,11 +11,12 @@ longest_streak = 3        # at most three trials of one cell in a row
 controls = 4              # locate trials a run: the presses of a move, and no chess
 
 [filter]
+pool = "test"             # the half of the bank that no course teaches with
 moves = 2                 # the participant plays two moves
 
 [[factor]]
-name = "theme"
-levels = { fork = { themes = "fork" }, pin = { themes = "pin" } }
+name = "category"
+levels = { fork = { category = "tactics.fork" }, pin = { category = "tactics.pin" } }
 
 [[factor]]
 name = "difficulty"

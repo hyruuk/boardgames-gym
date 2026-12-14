@@ -103,11 +103,12 @@ A game's packs are files in `boardgames_gym/games/<name>/packs/`. [problems.md](
 2. Keep a problem only when its answer is proved: by the rules, by a search, or by its source.
 3. Draw everything from one seed with `boardgames_gym.core.rng.Draws`. The module then writes the same files each time.
 4. Give each problem its `covariates`, its `labels` and its `provenance`. Write `features(state)` for the covariates every position has: a design matches cells on them.
-5. Write the packs with `boardgames_gym.problems.files.save`. Give the header the `game`, its `rules` and the `licence`.
-6. Add an entry for each pack file to `PROVENANCE.toml`, with its `generator` or its `source`.
-7. Run `uv run boardgames-check <name> -k problems`. Correct what it reports.
-8. Test that the shipped files are what the module writes, as `tests/test_go_packs.py` does.
-9. If the rules can answer a question about a position (can the player to move win at once?), give it a name and its words in `judgements`, and write `judge`. Run `uv run boardgames-check <name> -k judgements`.
-10. Write a design that uses the pack, and run `uv run boardgames-problems design <file>` ([trials.md](trials.md)). The report shows whether the pack's `covariates` and `labels` are enough to build cells from.
+5. If the problems are of several kinds, list the kinds in `boardgames_gym/games/<name>/categories.toml`, and give each problem its `category` and its `stage` in its `labels` ([problems.md](problems.md#categories)).
+6. Write the packs with `boardgames_gym.problems.files.save`. Give the header the `game`, its `rules` and the `licence`.
+7. Add an entry for each pack file to `PROVENANCE.toml`, with its `generator` or its `source`.
+8. Run `uv run boardgames-check <name> -k problems`. Correct what it reports.
+9. Test that the shipped files are what the module writes, as `tests/test_go_packs.py` does.
+10. If the rules can answer a question about a position (can the player to move win at once?), give it a name and its words in `judgements`, and write `judge`. Run `uv run boardgames-check <name> -k judgements`.
+11. Write a design that uses the pack, and run `uv run boardgames-problems design <file>` ([trials.md](trials.md)). The report shows whether the pack's `covariates` and `labels` are enough to build cells from.
 
 Problems from elsewhere follow rule 6 of `AGENTS.md`: use them only if their source states an open licence, and record it.

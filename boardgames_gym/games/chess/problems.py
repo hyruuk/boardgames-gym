@@ -11,11 +11,18 @@ python-chess takes as legal, with a solution it can play. As on Lichess, the pos
 one move before the puzzle: the opponent's move is played first (a problem's ``setup``), and
 any move that mates at once is right (``any_win``).
 
+A puzzle has one category: the first of ``categories.toml`` that has one of the themes
+Lichess gives it (:func:`cell_of`). Its labels say so (``category``, the ``stage`` that
+teaches it, and ``theme``, the Lichess theme by which it fitted), with its ``band`` of
+ratings and every theme it has (``themes``).
+
 ``core``
-    Up to :data:`PER_CELL` puzzles of each of :data:`THEMES` in each of :data:`BANDS` of
-    ratings: the bank the trial builder draws from.
+    Up to :data:`PER_CELL` puzzles of each category in each of :data:`BANDS` of ratings: the
+    bank that the course and the trial builder draw from. Each puzzle is in one pool
+    (``labels["pool"]``, :func:`pool_of`): ``teach`` for the course, ``more`` for practice,
+    ``test`` for trials, which no participant has met in practice.
 ``mate-in-1``, ``tactics-easy``, ``tactics-medium``, ``tactics-hard``
-    Puzzles to play, by theme and by rating.
+    Puzzles to play, by category and by rating.
 ``mate-in-1-choice``
     One mating move among three that do not mate: checks first, then captures, since those
     are the moves that tempt.
@@ -37,27 +44,29 @@ import shutil
 import subprocess
 import sys
 import zlib
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
+from dataclasses import replace
+from functools import cache
 from pathlib import Path
 
 import chess
 
 from boardgames_gym.core.rng import Draws, mix
 from boardgames_gym.game import make_game
+from boardgames_gym.problems.categories import Category, categories_of
 from boardgames_gym.problems.derive import as_control, as_judgement, asked_in
 from boardgames_gym.problems.files import save
-from boardgames_gym.problems.model import Candidate, Problem, check
+from boardgames_gym.problems.model import POOLS, Candidate, Problem, check
 
 #: What every choice of the generator follows from.
 SEED = 1
-#: The themes of the core bank; a puzzle counts for the first of them that Lichess gives it.
-THEMES = ("mateIn1", "mateIn2", "mateIn3", "backRankMate", "fork", "pin", "skewer",
-          "discoveredAttack", "hangingPiece", "deflection", "attraction", "sacrifice",
-          "trappedPiece", "promotion", "endgame")
 #: The low ends of the bands of ratings of the core bank, each 200 wide.
 BANDS = tuple(range(600, 2600, 200))
-#: The most puzzles the core bank takes of one theme in one band.
-PER_CELL = 200
+#: The most puzzles the core bank takes of one category in one band.
+PER_CELL = 150
+#: The pool of each sixth of the core bank: half of it is for trials, a sixth for the course.
+SIXTHS = ("test", "test", "test", "teach", "more", "more")
+assert set(SIXTHS) == set(POOLS)
 _FOLDER = Path(__file__).parent / "packs"
 _COLUMNS = ("PuzzleId", "FEN", "Moves", "Rating", "RatingDeviation", "Popularity", "NbPlays",
             "Themes", "GameUrl", "OpeningTags")
@@ -93,18 +102,39 @@ def well_tried(row: dict[str, str]) -> bool:
             and int(row["RatingDeviation"]) <= 80)
 
 
+@cache
+def categories() -> tuple[Category, ...]:
+    """The categories of chess, in the order a puzzle is given one."""
+    return categories_of(make_game("chess"))
+
+
+def fitted(themes: Sequence[str]) -> tuple[Category, str] | None:
+    """The category of a puzzle that has these themes, and the theme by which it fits: the
+    first category that has one of them; None when no category has."""
+    for category in categories():
+        theme = next((theme for theme in category.found["themes"] if theme in themes), None)
+        if theme is not None:
+            return category, theme
+    return None
+
+
 def cell_of(row: dict[str, str]) -> tuple[str, int] | None:
-    """The theme and the band the puzzle counts for in the core bank, or None."""
+    """The category and the band the puzzle counts for in the core bank, or None."""
     rating = int(row["Rating"])
-    themes = row["Themes"].split()
-    theme = next((theme for theme in THEMES if theme in themes), None)
-    if theme is None or not BANDS[0] <= rating < BANDS[-1] + 200:
+    fits = fitted(row["Themes"].split())
+    if fits is None or not BANDS[0] <= rating < BANDS[-1] + 200:
         return None
-    return theme, rating // 200 * 200
+    return fits[0].id, rating // 200 * 200
+
+
+def pool_of(puzzle: str) -> str:
+    """The pool of the puzzle with this id. It follows from the id and :data:`SEED` alone,
+    so a puzzle keeps its pool whatever else the bank holds."""
+    return SIXTHS[mix(SEED, zlib.crc32(f"pool/{puzzle}".encode())) % len(SIXTHS)]
 
 
 def chosen(source: Path) -> dict[tuple[str, int], list[dict[str, str]]]:
-    """For each theme and band, the well-tried puzzles the generator keeps: the
+    """For each category and band, the well-tried puzzles the generator keeps: the
     :data:`PER_CELL` whose ids come first once scrambled with :data:`SEED`, and twice as
     many again in reserve for the puzzles python-chess refuses and for the smaller packs."""
     kept: dict[tuple[str, int], list[tuple[int, str, dict[str, str]]]] = {}
@@ -143,9 +173,10 @@ def problem_of(game, row: dict[str, str], cell: tuple[str, int]) -> Problem | No
         after_setup = game.apply(game.decode(row["FEN"]), moves[0])
     except ValueError:
         return None
-    if len(moves) < 2 or len(moves) % 2 or (cell[0].startswith("mateIn")
+    if len(moves) < 2 or len(moves) % 2 or (cell[0].startswith("mate.")
                                            and not board.is_checkmate()):
         return None
+    category, theme = fitted(row["Themes"].split())
     facts = game.features(after_setup)
     first = chess.Move.from_uci(moves[1])
     made = Problem(
@@ -156,7 +187,8 @@ def problem_of(game, row: dict[str, str], cell: tuple[str, int]) -> Problem | No
         covariates={**facts, "moves": len(moves) // 2,
                     "capture": int(after_setup.board.is_capture(first)),
                     "gives_check": int(after_setup.board.gives_check(first))},
-        labels={"theme": cell[0], "band": cell[1], "themes": row["Themes"].split()})
+        labels={"category": category.id, "stage": category.stage, "theme": theme,
+                "band": cell[1], "themes": row["Themes"].split()})
     try:
         check(game, made)
     except ValueError:
@@ -218,11 +250,12 @@ def packs(source: Path) -> dict[str, list[Problem]]:
     for cell, rows in chosen(source).items():
         problems = (problem_of(game, row, cell) for row in rows)
         made[cell] = [problem for problem in problems if problem is not None]
-    core = [problem for cell in made for problem in made[cell][:PER_CELL]]
+    core = [replace(problem, labels={**problem.labels, "pool": pool_of(problem.id)})
+            for cell in made for problem in made[cell][:PER_CELL]]
     # The smaller packs take only puzzles the core bank leaves: none is in both.
     spare = {cell: problems[PER_CELL:] for cell, problems in made.items()}
     # Mates in one: a third of each band to play, a third as choices, a third to judge.
-    mates = [spare[cell] for cell in spare if cell[0] == "mateIn1"]
+    mates = [spare[cell] for cell in spare if cell[0] == "mate.in-1"]
     to_play = _in_turn([band[0::3] for band in mates])
     choices = [as_choice(game, problem)
                for problem in _in_turn([band[1::3] for band in mates])[:450]]
@@ -233,9 +266,8 @@ def packs(source: Path) -> dict[str, list[Problem]]:
     yes = [judged(problem) for problem in _in_turn([band[2::3] for band in mates])[:300]]
     # Positions where it cannot: mates in two, which look like mates in one, and tactics of
     # the themes that are no mate, a pair of each kind in turn.
-    near = _in_turn([spare[cell] for cell in spare if cell[0] == "mateIn2"])[:400]
-    far = _in_turn([spare[cell] for cell in spare
-                    if not cell[0].startswith(("mate", "back"))])[:400]
+    near = _in_turn([spare[cell] for cell in spare if cell[0] == "mate.in-2"])[:400]
+    far = _in_turn([spare[cell] for cell in spare if not cell[0].startswith("mate.")])[:400]
     cannot = [[asked for asked in map(judged, kind) if asked.answer is False]
               for kind in (near, far)]
     pairs = []
@@ -261,7 +293,7 @@ def packs(source: Path) -> dict[str, list[Problem]]:
 
 
 _TITLES = {
-    "core": "The core bank: fifteen themes in ten bands of ratings",
+    "core": "The core bank: sixty categories in ten bands of ratings",
     "mate-in-1": "Mate in one", "mate-in-1-choice": "Mate in one: which move?",
     "mate-in-1-judge": "Can the side to move mate with one move?",
     "tactics-easy": "Tactics rated under 1200", "tactics-medium": "Tactics rated 1200 to 1800",

@@ -58,7 +58,7 @@ from ..core.rng import Draws, mix
 from ..game import Game, envs, make_game
 from .derive import as_control, as_judgement
 from .files import find, load, save
-from .model import Candidate, Pack, Problem
+from .model import POOLS, Candidate, Pack, Problem
 
 #: What a problem has of its own that a condition may name, besides the entries of its
 #: difficulty, covariates and labels.
@@ -371,6 +371,10 @@ def build(design: Design) -> Built:
               "had before": before, "files of before": len(files),
               "the same position again": len(fitting) - before - len(fresh),
               "fit a cell": sum(map(len, candidates.values())), "left out": dict(left_out)}
+    if any(problem.labels.get("pool") == POOLS[-1] for problem in bank.problems):
+        # The bank keeps a pool for trials: how much of what the design takes is not of it.
+        counts["of other pools"] = sum(problem.labels.get("pool") != POOLS[-1]
+                                       for problem in fitting)
     chosen, spare, quotas = _choose(design, candidates)
     spread = _bring_close(design, candidates, chosen, spare)
     balance = {
@@ -670,6 +674,10 @@ def _report(built: Built) -> str:
            if counts["the same position again"] else ""),
         f"- fit a cell: {counts['fit a cell']}"
         + "".join(f"; {count} fit {why}" for why, count in sorted(counts["left out"].items())),
+        *([f"- the bank keeps a pool for trials, and {counts['of other pools']} of the "
+           f"problems that fit the filter are of another pool, which a course or practice "
+           f"may have shown: add `pool = \"{POOLS[-1]}\"` to `[filter]`"]
+          if counts.get("of other pools") else []),
         "", "## Cells", "",
         "| cell | candidates | trials |" + "".join(f" {name} |" for name in design.close),
         "|---|---|---|" + "---|" * len(design.close)]

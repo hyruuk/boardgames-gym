@@ -16,6 +16,9 @@ OPEN_LICENCES = {"GPL-3.0-or-later", "GPL-2.0-or-later", "LGPL-3.0-or-later", "A
 #: What a file's entry has to say; and where it comes from: a link for a file fetched from
 #: elsewhere (with the day it was fetched), the command that writes it for a file made here.
 REQUIRED = {"path", "what", "author", "licence", "sha256"}
+#: What a game's authors write beside its code, as they write the code: these files are this
+#: repository's own writing, under its own licence, and need no entry.
+WRITTEN_HERE = ("categories.toml",)
 
 
 def entries() -> dict[str, dict]:
@@ -26,9 +29,12 @@ def entries() -> dict[str, dict]:
 def test_every_file_of_the_package_that_is_not_python_is_named():
     package = REPOSITORY / "boardgames_gym"
     shipped = {path.relative_to(REPOSITORY).as_posix() for path in package.rglob("*")
-               if path.is_file() and path.suffix != ".py" and "__pycache__" not in path.parts}
+               if path.is_file() and path.suffix != ".py" and "__pycache__" not in path.parts
+               and not (path.name in WRITTEN_HERE and path.parent.parent.name == "games")}
     unnamed = sorted(shipped - set(entries()))
     assert not unnamed, f"shipped with no entry in PROVENANCE.toml: {unnamed}"
+    # A file of that name anywhere else is a file like any other.
+    assert not any(path.endswith(WRITTEN_HERE) for path in entries())
 
 
 def test_every_entry_is_whole_open_and_still_the_file_that_was_fetched():

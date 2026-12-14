@@ -29,6 +29,10 @@ from ..game import CHANCE, Game
 
 #: The formats of a problem, by how it is answered.
 FORMATS = ("play", "choice", "judge", "locate")
+#: What a problem of a bank is kept for, named in its ``labels["pool"]``: a course teaches
+#: with ``teach``, ``more`` is for practice beside it, and ``test`` is for trials alone, so
+#: that a trial is a problem no participant has practised.
+POOLS = ("teach", "more", "test")
 #: How an attempt may end.
 OUTCOMES = ("passed", "failed")
 #: Why an attempt ended: the answer was right, or wrong in the way of its format, or late.

@@ -12,7 +12,7 @@ These rules hold for people and for coding agents. To add a game, follow [docs/a
 | `boardgames_gym/core/` | The buttons, the picks and the cursor, the draws |
 | `boardgames_gym/render/` | Where things are in a frame, what a frame shows, how it is drawn |
 | `boardgames_gym/bots/` | The bots and their specs |
-| `boardgames_gym/problems/` | Problems, packs and their files, which problem an episode plays, programs, trials by design |
+| `boardgames_gym/problems/` | Problems, packs and their files, categories, which problem an episode plays, programs, trials by design |
 | `boardgames_gym/testing/` | The conformance suite and the `boardgames-check` command |
 | `boardgames_gym/wrappers.py` | `MoveActions`, for agents that think in moves |
 | `boardgames_gym/play/` | `boardgames-play`: the start menu as data, the settings kept, the window |
@@ -30,7 +30,7 @@ These rules hold for people and for coding agents. To add a game, follow [docs/a
 
 5. **A state is never changed.** `apply` returns a new state. A rule that looks at the past (a repetition, a ko) keeps that past in the state. *Why:* a savestate rebuilds a state by playing the moves again, and bots and the env share states.
 
-6. **Only what is free to give on.** Every file that is not this repository's own code has an entry in `PROVENANCE.toml`: its source, its author, its licence, its hash. The licence is one of the open ones listed in `tests/test_provenance.py`. A non-commercial licence is refused. So is a file whose licence is not stated at its source. The same holds for problems. *Why:* the repository is GPL-3.0-or-later, and its frames and its problems are published with the data recorded on them.
+6. **Only what is free to give on.** Every file that is not this repository's own code, or its own writing beside the code (a game's `categories.toml`), has an entry in `PROVENANCE.toml`: its source, its author, its licence, its hash. The licence is one of the open ones listed in `tests/test_provenance.py`. A non-commercial licence is refused. So is a file whose licence is not stated at its source. The same holds for problems. *Why:* the repository is GPL-3.0-or-later, and its frames and its problems are published with the data recorded on them.
 
 7. **A game is done when `uv run boardgames-check <game>` passes.** No check is skipped or weakened for a game. *Why:* the suite is the list of what the core relies on.
 
