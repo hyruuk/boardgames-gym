@@ -292,22 +292,36 @@ def check_judgements(env_id: str) -> None:
 
 def check_bots(env_id: str) -> None:
     """Each bot the game can be played against answers a legal move, the same for the same
-    state and seed. A bot that cannot be made here is left out: one that needs a program
-    this computer does not have, or that does not play by these rules."""
+    state and seed. A bot that learns gives a memory that is plain data, the same from the
+    same game, and answers a legal move with it. A bot that cannot be made here is left
+    out: one that needs a program this computer does not have, or that does not play by
+    these rules."""
+    first = last = None
     for game, state, move in _playouts(env_id):
-        if move is None or game.to_move(state) == CHANCE:
+        if move is None:
+            last = state
+            break
+        if first is None and game.to_move(state) != CHANCE:
+            first = state
+    for name in sorted({*GENERIC_BOTS, *game.bots}):
+        try:
+            bot = make_bot(resolve(name, game), game)
+        except Unavailable:
             continue
-        for name in sorted({*GENERIC_BOTS, *game.bots}):
-            try:
-                bot = make_bot(resolve(name, game), game)
-            except Unavailable:
-                continue
-            chosen = bot.choose(game, state, 7)
-            assert chosen in game.legal_moves(state), (
-                f"bot {name!r} answered {chosen!r} in {game.encode(state)!r}")
-            assert make_bot(resolve(name, game), game).choose(game, state, 7) == chosen, (
-                f"bot {name!r} answers two moves to one state and seed")
-        return
+        chosen = bot.choose(game, first, 7)
+        assert chosen in game.legal_moves(first), (
+            f"bot {name!r} answered {chosen!r} in {game.encode(first)!r}")
+        assert make_bot(resolve(name, game), game).choose(game, first, 7) == chosen, (
+            f"bot {name!r} answers two moves to one state and seed")
+        if not getattr(bot, "learns", False):
+            continue
+        memory = bot.learn(game, last, None, 1)
+        assert json.loads(json.dumps(memory)) == memory, (
+            f"the memory of bot {name!r} is not plain data: {memory!r}")
+        assert make_bot(resolve(name, game), game).learn(game, last, None, 1) == memory, (
+            f"bot {name!r} learns two things from one game")
+        assert bot.choose(game, first, 7, memory) in game.legal_moves(first), (
+            f"bot {name!r} answers no legal move once it has a memory")
 
 
 # ---- the game in the env -----------------------------------------------------------------

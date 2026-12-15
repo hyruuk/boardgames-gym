@@ -69,13 +69,20 @@ ON_WRONG = ("fail", "retry")
 SAMPLE_FIELDS = ("tick", "phase", "position", "to_move", "side", "ply", "cursor", "picked",
                  "focus", "asking", "move", "move_by", "events", "early_presses", "rt_ticks",
                  "outcome", "reason", "problem", "format", "step", "chosen", "opponent",
-                 "level", "games")
+                 "level", "games", "notes")
 #: What a draw is for, mixed with an episode's root to seed it.
 _FOR_SIDE, _FOR_FIXATION, _FOR_CHANCE, _FOR_BOT = 1, 2, 3, 4
 #: The savestate's layout: a state of another number is refused.
-_STATE_SCHEMA = 3
+_STATE_SCHEMA = 4
 #: The word the feedback phase shows for the reason an attempt ended.
 _FEEDBACK_WORDS = {"solved": "correct", "timeout": "too late"}
+
+
+def _as_notes(source: Any) -> str:
+    """What a bot notes of the move it chose (``source`` gives it, as plain data), as JSON;
+    "" for a bot that notes nothing."""
+    noted = None if source is None else source()
+    return "" if noted is None else json.dumps(noted, sort_keys=True, separators=(",", ":"))
 
 
 @dataclass
@@ -103,9 +110,16 @@ class _Episode:
         a target.
     :ivar level: the step of the staircase that the game is played at; -1 without a
         staircase.
-    :ivar results: the games of a staircase that are over, each as its level, its outcome,
-        its reason and how many moves it had. ``start`` and ``moves`` are of the game that
-        is played now.
+    :ivar results: the games that are over, when an episode holds several: each as its
+        level, its outcome, its reason, how many moves it had and what the bot noted last.
+        ``start`` and ``moves`` are of the game that is played now.
+    :ivar memory: what a bot that learns keeps of the games that are over: plain data of
+        its own, which it is handed back with each move it is asked for.
+    :ivar learning: whether the bot's process is asked for the memory after the game that
+        has just ended, and its answer is not taken yet.
+    :ivar notes: what the bot noted of the move it played last in the game, as JSON; ""
+        when it notes nothing.
+    :ivar reply_notes: the notes of the move that waits to be played.
     """
 
     root: int
@@ -144,6 +158,10 @@ class _Episode:
     chosen: str = ""
     level: int = -1
     results: list[list[Any]] = field(default_factory=list)
+    memory: Any = None
+    learning: bool = False
+    notes: str = ""
+    reply_notes: str = ""
 
 
 class BoardEnv(gymnasium.Env):
@@ -161,15 +179,17 @@ class BoardEnv(gymnasium.Env):
     number in :data:`PHASES`), ``to_move`` (the player to move; the number of players when
     nobody is) and ``options`` (which option buttons do something now).
 
-    **A game** (``problems`` is None). An episode is one game against ``opponent``. The
-    reward is 1 on the tick the participant wins, -1 on the tick they lose, 0 otherwise.
+    **A game** (``problems`` is None). An episode is one game against ``opponent``, or
+    ``games`` of them, one after another. The reward is 1 on the tick the participant wins a
+    game, -1 on the tick they lose one, 0 otherwise. A bot that learns keeps what it learns
+    from one game of an episode to the next.
 
     **A staircase** (``staircase`` lists opponents, the weakest first). An episode is game
     after game. After a game the participant wins, the next one is against the opponent one
     step up; after a game lost, one step down; after a draw, the same one. The level the
-    participant plays at is then where they win about as often as they lose. The reward is
-    that of each game, and the episode ends after ``games`` games, or goes on until whoever
-    steps the env stops.
+    participant plays at is then where they win about as often as they lose. A bot that
+    learns hands what it has learnt to the next step when that is the same bot with other
+    options; another bot starts from nothing.
 
     **Problems** (``problems`` names a pack). An episode is one attempt at one problem:
     ``reset(seed=s)`` plays the problem at place ``s`` of the pack's order (``order``; a
@@ -189,8 +209,9 @@ class BoardEnv(gymnasium.Env):
     :param staircase: in place of ``opponent``, the specs of the opponents of a staircase,
         two or more, the weakest first.
     :param staircase_start: the step of the staircase the first game is played at, from 0.
-    :param games: how many games an episode of a staircase holds; None for game after game
-        with no end.
+    :param games: how many games an episode holds, each with its own feedback and, when
+        ``fixation_seconds`` is set, its own cross first; None for game after game with no
+        end, until whoever steps the env stops. A staircase takes more than one.
     :param side: in a game, the participant's player: its number, its name (``black``), or
         ``random`` (drawn from the episode's seed).
     :param problems: a pack of the game's own by its name, a pack file by its path, or the
@@ -229,7 +250,7 @@ class BoardEnv(gymnasium.Env):
 
     def __init__(self, game: str, *, fps: float = 60, opponent: str | None = None,
                  staircase: Sequence[str] | None = None, staircase_start: int = 0,
-                 games: int | None = None, side: int | str = 0,
+                 games: int | None = 1, side: int | str = 0,
                  problems: str | Path | Sequence[Mapping[str, Any]] | None = None,
                  order: str = "sequence", fixation_seconds: float | Sequence[float] = 0.0,
                  preview_seconds: float = 0.0, response_seconds: float | None = None,
@@ -398,7 +419,10 @@ class BoardEnv(gymnasium.Env):
         elif episode.phase == "reply":
             if episode.tick >= episode.reply_at:
                 move, by, episode.reply = episode.reply, episode.reply_by, None
-                reward = self._play(self._bots_move() if move is None else move, by)
+                if by == "bot":
+                    move = self._bots_move() if move is None else move
+                    episode.notes = episode.reply_notes
+                reward = self._play(move, by)
         elif episode.phase == "rest":
             if episode.tick >= episode.fixation_ticks + self._attempt_ticks:
                 self._enter("done")
@@ -422,14 +446,18 @@ class BoardEnv(gymnasium.Env):
         return self._drawn[1]
 
     def thinking(self) -> bool:
-        """Whether the next ``step`` has to wait: the bot's move is due, and the process that
-        works it out has not answered yet. A window steps only when this is False, and so
-        stays alive while a bot searches; the episode is the same either way, since it
-        counts ticks and reads no clock."""
+        """Whether the next ``step`` has to wait: the bot's move is due, or what it learns
+        from the game that has just ended, and the process that works it out has not
+        answered yet. A window steps only when this is False, and so stays alive while a bot
+        searches; the episode is the same either way, since it counts ticks and reads no
+        clock."""
         episode = self._episode
-        return (self._worker is not None and episode is not None
-                and episode.phase == "reply" and episode.reply is None
-                and episode.tick + 1 >= episode.reply_at and not self._worker.ready())
+        if self._worker is None or episode is None or self._worker.ready():
+            return False
+        if episode.phase == "reply":
+            return episode.reply is None and episode.tick + 1 >= episode.reply_at
+        return (episode.phase == "feedback" and episode.learning
+                and episode.phase_tick + 1 >= self._feedback_ticks)
 
     def close(self) -> None:
         self._episode = self._state = self._tree = None
@@ -495,10 +523,11 @@ class BoardEnv(gymnasium.Env):
         ``reason`` say how the episode ended. ``problem`` is the problem attempted, as
         ``PACK/ID``, ``format`` its format (``game`` in a game) and ``step`` how many moves
         of its setup and line are played. ``opponent`` is the spec of the bot the game is
-        played against ("" for a problem). In a staircase, ``level`` is the step the game is
-        played at (-1 otherwise) and ``games`` how many games of the episode are over;
-        ``outcome`` and ``reason`` are then those of the game that has just ended, while
-        its feedback is shown.
+        played against ("" for a problem), and ``notes`` what that bot noted of the move it
+        played last, as JSON ("" for a bot that notes nothing). ``level`` is the step of a
+        staircase the game is played at (-1 without one), and ``games`` how many games of
+        the episode are over; in an episode of several games, ``outcome`` and ``reason``
+        are those of the game that has just ended, while its feedback is shown.
         """
         episode = self._started()
         mover = self._game.to_move(self._state)
@@ -512,7 +541,7 @@ class BoardEnv(gymnasium.Env):
                   "" if problem is None else f"{self._pack.name}/{problem.id}",
                   self._format(), episode.step, episode.chosen,
                   "" if self._pack is not None else self._opponent.spec, episode.level,
-                  len(episode.results))
+                  len(episode.results), episode.notes)
         return dict(zip(SAMPLE_FIELDS, values, strict=True))
 
     def provenance(self) -> dict[str, Any]:
@@ -531,7 +560,8 @@ class BoardEnv(gymnasium.Env):
             "opponent": None if self._steps else self._record(self._opponent),
             "staircase": None if not self._steps else {
                 "opponents": [self._record(step) for step in self._steps],
-                "start": self._first_level, "games": self._games},
+                "start": self._first_level},
+            "games": self._games,
             "replay": ("seed and actions" if all(one.deterministic for one in opponents)
                        else "seed, actions and returned moves"),
             "problems": None if pack is None else {
@@ -549,12 +579,15 @@ class BoardEnv(gymnasium.Env):
         }
 
     def results(self) -> list[dict[str, Any]]:
-        """The games of the episode's staircase that are over, in order: for each the
-        ``level`` it was played at, its ``opponent`` (the spec), its ``outcome`` and its
-        ``reason``, and how many ``moves`` it had. Empty without a staircase."""
-        return [{"level": level, "opponent": self._steps[level].spec, "outcome": outcome,
-                 "reason": reason, "moves": moves}
-                for level, outcome, reason, moves in self._started().results]
+        """The games that are over, in order, of an episode that holds several: for each
+        the ``level`` of the staircase it was played at (-1 without one), its ``opponent``
+        (the spec), its ``outcome`` and its ``reason``, how many ``moves`` it had, and the
+        ``notes`` of the bot's last move in it (None for a bot that notes nothing). Empty
+        for an episode of one game."""
+        return [{"level": level, "outcome": outcome, "reason": reason, "moves": moves,
+                 "opponent": (self._steps[level] if level >= 0 else self._opponent).spec,
+                 "notes": json.loads(notes) if notes else None}
+                for level, outcome, reason, moves, notes in self._started().results]
 
     def _record(self, opponent: BotDescription) -> dict[str, Any]:
         """An opponent's spec, taken apart; and, for a bot whose moves come from a program
@@ -724,6 +757,8 @@ class BoardEnv(gymnasium.Env):
             self._tree = self._pick_tree()
         if episode.phase == "reply" and episode.reply is None:
             self._ask_the_bot()
+        if episode.learning:
+            self._ask_to_learn()
 
     # ---- an episode's course -----------------------------------------------------------
 
@@ -861,8 +896,10 @@ class BoardEnv(gymnasium.Env):
         elif mover == episode.side:
             self._open_the_window()
         elif self._worker is None:
-            self._wait_for(self._checked(self._bot.choose(game, self._state, self._bots_seed())),
-                           "bot")
+            learnt = (episode.memory,) if getattr(self._bot, "learns", False) else ()
+            move = self._checked(self._bot.choose(game, self._state, self._bots_seed(), *learnt))
+            self._wait_for(move, "bot")
+            episode.reply_notes = _as_notes(getattr(self._bot, "notes", None))
         else:
             self._ask_the_bot()
             self._wait_for(None, "bot")
@@ -878,11 +915,36 @@ class BoardEnv(gymnasium.Env):
     def _ask_the_bot(self) -> None:
         """Ask the bot's process for the move that comes next."""
         episode = self._episode
-        self._worker.ask(episode.start, episode.moves, self._bots_seed(), self._opponent.spec)
+        self._worker.ask(episode.start, episode.moves, self._bots_seed(), self._opponent.spec,
+                         episode.memory)
 
     def _bots_move(self) -> str:
-        """The move asked of the bot's process, waited for if it is not there yet."""
-        return self._checked(self._worker.answer())
+        """The move asked of the bot's process, waited for if it is not there yet; its notes
+        are kept for the tick it is played on."""
+        move = self._checked(self._worker.answer())
+        self._episode.reply_notes = _as_notes(lambda: self._worker.notes)
+        return move
+
+    def _ask_to_learn(self) -> None:
+        """Let a bot that learns take the game that has just ended into its memory: at once,
+        or, when the bot is in a process of its own, by the time the feedback is over."""
+        episode = self._episode
+        episode.learning = False
+        if not getattr(self._bot, "learns", False):
+            return
+        player = next(player for player in range(self._game.players) if player != episode.side)
+        if self._worker is None:
+            episode.memory = self._bot.learn(self._game, self._state, episode.memory, player)
+        else:
+            self._worker.ask_to_learn(episode.start, episode.moves, episode.memory, player,
+                                      self._opponent.spec)
+            episode.learning = True
+
+    def _learnt(self) -> None:
+        """Take the memory asked of the bot's process, waited for if it is not there yet."""
+        episode = self._episode
+        if episode.learning:
+            episode.memory, episode.learning = self._worker.learnt(), False
 
     def _checked(self, move: str) -> str:
         """:raises RuntimeError: the bot's ``move`` is not legal."""
@@ -925,7 +987,7 @@ class BoardEnv(gymnasium.Env):
         """Play ``move`` once the reply's delay has passed; None for the move asked of the
         bot's process, which is taken then."""
         episode = self._episode
-        episode.reply, episode.reply_by = move, by
+        episode.reply, episode.reply_by, episode.reply_notes = move, by, ""
         episode.reply_at = episode.tick + self._reply_ticks
         self._enter("reply")
 
@@ -933,8 +995,10 @@ class BoardEnv(gymnasium.Env):
         """End the game or the attempt; return an attempt's reward."""
         episode = self._episode
         episode.outcome, episode.reason = outcome, reason
-        if episode.level >= 0:
-            episode.results.append([episode.level, outcome, reason, len(episode.moves)])
+        if self._pack is None and self._games != 1:
+            episode.results.append([episode.level, outcome, reason, len(episode.moves),
+                                    episode.notes])
+            self._ask_to_learn()
         if self._feedback_ticks:
             self._enter("feedback")
         else:
@@ -942,26 +1006,33 @@ class BoardEnv(gymnasium.Env):
         return 1.0 if outcome == "passed" else 0.0
 
     def _after_the_feedback(self) -> None:
-        """Go to what follows a result: the next game of a staircase, the rest of an
+        """Go to what follows a result: the next game of the episode, the rest of an
         attempt's time, or the end."""
         episode = self._episode
-        if episode.level >= 0 and (self._games is None or len(episode.results) < self._games):
+        self._learnt()
+        several = self._pack is None and self._games != 1
+        if several and (self._games is None or len(episode.results) < self._games):
             self._next_game()
         else:
             self._enter(self._rest_or_done())
 
     def _next_game(self) -> None:
-        """Start the next game of a staircase: against the opponent one step up after a game
-        won, one step down after a game lost, the same one after a draw."""
+        """Start the next game of the episode. On a staircase it is against the opponent one
+        step up after a game won, one step down after a game lost, the same one after a
+        draw; and what a bot has learnt goes on to the same bot only."""
         episode = self._episode
-        moved = {"won": 1, "lost": -1}.get(episode.results[-1][1], 0)
-        episode.level = min(max(episode.level + moved, 0), len(self._steps) - 1)
-        self._meet(episode.level)
+        if self._steps:
+            moved = {"won": 1, "lost": -1}.get(episode.results[-1][1], 0)
+            level = min(max(episode.level + moved, 0), len(self._steps) - 1)
+            if self._steps[level].id != self._steps[episode.level].id:
+                episode.memory = None       # a memory is the plain data of one bot
+            episode.level = level
+            self._meet(episode.level)
         self._state = self._game.initial()
         episode.start = self._game.encode(self._state)
         episode.moves, episode.movers = [], []
         episode.last_cells, episode.last_said = [], ""
-        episode.outcome = episode.reason = ""
+        episode.outcome = episode.reason = episode.notes = ""
         self._selection.cursor = middle(self._layout(episode.side))
         low, high = self._fixation_range
         episode.fixation_ticks = low + Draws(mix(
@@ -1260,12 +1331,22 @@ class BoardEnv(gymnasium.Env):
         :raises ValueError: the staircase, its start or its games are not what they say, or
             come with what they do not go with.
         """
+        if games is not None and (isinstance(games, bool) or not isinstance(games, int)
+                                  or games < 1):
+            raise ValueError(f"games {games!r}: a whole number of games, 1 or more, or None "
+                             f"for game after game with no end")
+        if problems is not None and games != 1:
+            raise ValueError("games is for games against a bot: an attempt at a problem is "
+                             "an episode of its own")
         if staircase is None:
-            if start != 0 or games is not None:
-                raise ValueError("staircase_start and games are for a staircase")
+            if start != 0:
+                raise ValueError("staircase_start is for a staircase")
             return ()
         if problems is not None or opponent is not None:
             raise ValueError("a staircase is for games, and in place of an opponent")
+        if games == 1:
+            raise ValueError("a staircase takes more than one game: give games, or None for "
+                             "game after game with no end")
         if isinstance(staircase, (str, bytes)) or not isinstance(staircase, Sequence) or len(
                 staircase) < 2:
             raise ValueError(f"staircase {staircase!r}: the specs of two opponents or more, "
@@ -1274,9 +1355,6 @@ class BoardEnv(gymnasium.Env):
         if isinstance(start, bool) or not isinstance(start, int) or not 0 <= start < len(steps):
             raise ValueError(f"staircase_start {start!r}: a step of the staircase, from 0 to "
                              f"{len(steps) - 1}")
-        if games is not None and (isinstance(games, bool) or not isinstance(games, int)
-                                  or games < 1):
-            raise ValueError(f"games {games!r}: a whole number of games, 1 or more, or None")
         return steps
 
     def _side_named(self, side: int | str) -> int | None:

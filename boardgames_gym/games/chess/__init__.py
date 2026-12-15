@@ -21,6 +21,7 @@ import chess
 
 from boardgames_gym.bots.generic import MctsBot
 from boardgames_gym.game import Board, Cell, Choice, Game, Result, register_env, register_game
+from boardgames_gym.games.chess.adaptive import Adaptive
 from boardgames_gym.games.chess.stockfish import Stockfish
 
 #: What a pawn may become, by the letter UCI gives it and the name of its choice.
@@ -72,10 +73,10 @@ class Chess(Game):
     sprites = "assets/rhosgfx"
     max_plies = 12_000
     menu = {"draws": ("automatic", "strict")}
-    bots = {"mcts": _mcts, "stockfish": Stockfish}
+    bots = {"mcts": _mcts, "stockfish": Stockfish, "adaptive": Adaptive}
     opponents = ("random", "greedy", "alphabeta?depth=2", "stockfish?elo=400",
                  "stockfish?elo=800", "stockfish?elo=1200", "stockfish?elo=1600",
-                 "stockfish?elo=2000", "stockfish?elo=2400", "stockfish?elo=2800")
+                 "stockfish?elo=2000", "stockfish?elo=2400", "stockfish?elo=2800", "adaptive")
     #: Twenty steps of 100 Elo, from a player who hangs every piece to a strong club player.
     staircase = tuple(f"stockfish?elo={elo}" for elo in range(100, 2001, 100))
     judgements = {"mate_in_1": "Can {side} give checkmate with one move?",

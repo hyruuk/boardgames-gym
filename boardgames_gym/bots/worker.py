@@ -12,7 +12,8 @@ the episode is the same, since it counts ticks and reads no clock.
 ``python -m boardgames_gym.bots.worker`` is that process. It reads one line of JSON a request
 and writes one line a move: first which game, rules and bot; then, for each move asked for,
 the position a game started from, the moves played since, and the seed. A request may name
-another bot (``spec``): the process plays as that one from then on.
+another bot (``spec``): the process plays as that one from then on. A bot that learns is
+handed its memory with each request, and a request can ask for the memory after a game.
 """
 
 from __future__ import annotations
@@ -43,6 +44,8 @@ class Worker:
         self._first = {"module": type(game).__module__, "game": game.name,
                        "rules": game.describe(), "spec": spec}
         self._asked: dict[str, Any] | None = None       # the request not answered for yet
+        #: What the bot noted of the move taken last with :meth:`answer`; None for nothing.
+        self.notes: Any = None
         self._start()
 
     def _start(self) -> None:
@@ -62,29 +65,49 @@ class Worker:
         self._send(self._first)
         self._take()
 
-    def ask(self, start: str, moves: list[str], seed: int, spec: str | None = None) -> None:
+    def ask(self, start: str, moves: list[str], seed: int, spec: str | None = None,
+            memory: Any = None) -> None:
         """Ask for the bot's move after ``moves``, played from the position ``start``. It
         never waits: a move asked for before and never taken is given up.
 
         :param spec: the bot that is asked, when it is not the one the process was started
             with: the process plays as that bot until another is named.
+        :param memory: what a bot that learns has kept of the games before.
         """
-        request = {"start": start, "moves": list(moves), "seed": seed,
-                   "spec": self._first["spec"] if spec is None else spec}
+        self._ask({"start": start, "moves": list(moves), "seed": seed, "memory": memory,
+                   "spec": self._first["spec"] if spec is None else spec})
+
+    def ask_to_learn(self, start: str, moves: list[str], memory: Any, player: int,
+                     spec: str | None = None) -> None:
+        """Ask for the memory of a bot that learns, once the game of ``moves`` from the
+        position ``start`` is over. It never waits, as :meth:`ask` does not.
+
+        :param memory: what the bot had kept before that game.
+        :param player: the player the bot was in it.
+        """
+        self._ask({"learn": True, "start": start, "moves": list(moves), "memory": memory,
+                   "player": player, "spec": self._first["spec"] if spec is None else spec})
+
+    def _ask(self, request: dict[str, Any]) -> None:
         if self._asked is not None:
             if request == self._asked:
                 return                      # asked already: its answer is on the way
-            if self.ready():
-                self._answers.get()         # there, and for a game that was left
-            else:
-                self.close()                # the process is at a move nobody will take
-                self._start()
+            self._give_up()
         self._send(request)
         self._asked = request
 
+    def _give_up(self) -> None:
+        """Let go of an answer that was asked for and that nobody will take."""
+        if self.ready():
+            self._answers.get()             # there, and for a game that was left
+        else:
+            self.close()                    # the process is at it: a new one takes its place
+            self._start()
+        self._asked = None
+
     def ready(self) -> bool:
-        """Whether :meth:`answer` returns at once: the move asked for is there, or the
-        process has failed, or nothing was asked."""
+        """Whether :meth:`answer` or :meth:`learnt` returns at once: what was asked for is
+        there, or the process has failed, or nothing was asked."""
         return self._asked is None or not self._answers.empty() or not self._reader.is_alive()
 
     def answer(self) -> str:
@@ -92,13 +115,25 @@ class Worker:
 
         :raises RuntimeError: no move was asked for, the bot failed, or its process ended.
         """
-        if self._asked is None:
+        if self._asked is None or "learn" in self._asked:
             raise RuntimeError("no move was asked of the bot")
         self._asked = None
-        return self._take()["move"]
+        answer = self._take()
+        self.notes = answer.get("notes")
+        return answer["move"]
+
+    def learnt(self) -> Any:
+        """The memory asked for last, waited for until it is there.
+
+        :raises RuntimeError: no memory was asked for, the bot failed, or its process ended.
+        """
+        if self._asked is None or "learn" not in self._asked:
+            raise RuntimeError("no memory was asked of the bot")
+        self._asked = None
+        return self._take()["memory"]
 
     def close(self) -> None:
-        """End the process, without waiting for a move it is at."""
+        """End the process, without waiting for what it is at."""
         if self._asked is not None and not self.ready():
             self._process.kill()
         self._asked = None
@@ -192,7 +227,13 @@ def serve() -> None:
             for move in moves[len(played):]:
                 state = game.apply(state, move)
             played = list(moves)
-            say({"move": bot.choose(game, state, request["seed"])})
+            if request.get("learn"):
+                say({"memory": bot.learn(game, state, request["memory"], request["player"])})
+                continue
+            learnt = (request.get("memory"),) if getattr(bot, "learns", False) else ()
+            move = bot.choose(game, state, request["seed"], *learnt)
+            noted = getattr(bot, "notes", None)
+            say({"move": move, "notes": None if noted is None else noted()})
         except Exception as error:
             say({"error": repr(error)})
             start = None

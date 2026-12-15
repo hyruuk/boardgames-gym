@@ -5,8 +5,9 @@ with two picks, stacks two pieces on one cell and draws a board of hexagons. ``t
 has choices picked with the option buttons, a tile, a move that asks "sure?" in words of
 its own, cells that count for a side, pieces that count, a board turned for the second
 player, and a board of lines. ``toydrop`` has moves that are a whole column (a zone), discs
-that fall, a board of a grid, a question the rules answer, and an evaluation for the bots
-that look ahead; it is also the small game that the tests of the env play.
+that fall, a board of a grid, a question the rules answer, an evaluation for the bots that
+look ahead, and two bots of its own that learn from one game of an episode to the next; it
+is also the small game that the tests of the env play.
 
 They are registered by ``tests/conftest.py``, so the conformance suite checks them as it
 checks any game.
@@ -227,6 +228,38 @@ class DropState:
     turn: int
 
 
+class Learner:
+    """A bot that learns, for the tests: it keeps how many games it has seen and how many
+    discs were dropped in them, and plays the legal move of that number of games, ``ahead``
+    places further."""
+
+    learns = True
+
+    def __init__(self, game: Game, ahead: int = 0) -> None:
+        self._ahead = ahead
+        self._noted: dict | None = None
+
+    def choose(self, game: Game, state: DropState, seed: int, memory: dict | None = None) -> str:
+        kept = memory or {"games": 0, "discs": 0}
+        self._noted = {"games": kept["games"], "discs": kept["discs"]}
+        moves = game.legal_moves(state)
+        return moves[(kept["games"] + self._ahead) % len(moves)]
+
+    def notes(self) -> dict | None:
+        return self._noted
+
+    def learn(self, game: Game, state: DropState, memory: dict | None, player: int) -> dict:
+        kept = memory or {"games": 0, "discs": 0}
+        return {"games": kept["games"] + 1, "player": player,
+                "discs": kept["discs"] + sum(len(column) for column in state.columns)}
+
+
+class SlowLearner(Learner):
+    """The same bot, asked from a process of its own."""
+
+    slow = True
+
+
 @register_game
 class ToyDrop(Game):
     """Players drop a disc into a column in turn, and the one whose disc fills a column
@@ -242,6 +275,7 @@ class ToyDrop(Game):
     player_names = ("red", "yellow")
     piece_codes = {"X": "disc:red", "O": "disc:yellow"}
     judgements = {"fills": "Can {side} fill a column with one move?"}
+    bots = {"learner": Learner, "slowlearner": SlowLearner}
     #: The menu offers one row, which the rules refuse: a menu has to say so, and not start.
     menu = {"cols": (3, 5, 7), "rows": (1, 2, 3, 4)}
 

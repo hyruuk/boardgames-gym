@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..bots.registry import GENERIC_BOTS, resolve
+from ..bots.registry import GENERIC_BOTS, make, resolve
 from ..game import Game, envs, make_game
 from ..problems.files import packs_for
 
@@ -205,17 +205,23 @@ class StartMenu:
 
 def against(env_id: str, opponent: str) -> dict[str, Any]:
     """The env's arguments that say who is played against: ``opponent``, or, when it is
-    :data:`STAIRCASE`, the staircase of the env's game, begun a quarter of the way up.
+    :data:`STAIRCASE`, the staircase of the env's game, begun a quarter of the way up. A bot
+    that learns is played game after game, so that it keeps what it learns.
 
-    :raises ValueError: the game has no staircase.
+    :raises ValueError: the game has no such bot or no staircase, or the bot cannot be made
+        on this computer.
     """
-    if opponent != STAIRCASE:
-        return {"opponent": opponent}
+    if env_id not in envs():
+        raise ValueError(f"{env_id!r} is no registered env: one of {sorted(envs())}")
     name, rules = envs()[env_id]
-    steps = make_game(name, **rules).staircase
-    if not steps:
+    game = make_game(name, **rules)
+    if opponent != STAIRCASE:
+        learns = getattr(make(resolve(opponent, game), game), "learns", False)
+        return {"opponent": opponent, **({"games": None} if learns else {})}
+    if not game.staircase:
         raise ValueError(f"{env_id} has no staircase of its own")
-    return {"staircase": list(steps), "staircase_start": len(steps) // 4}
+    return {"staircase": list(game.staircase), "staircase_start": len(game.staircase) // 4,
+            "games": None}
 
 
 def _plays_its_staircase(game: Game) -> bool:

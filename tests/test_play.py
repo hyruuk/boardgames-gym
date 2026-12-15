@@ -318,7 +318,8 @@ def test_the_flags_say_what_is_played():
 def test_the_listing_names_the_games_their_packs_and_the_opponents(capsys):
     assert "Go-v0              go         packs: capture-9x9, capture-choice-9x9" in listing()
     assert "opponents: alphabeta, greedy, mcts, random" in listing()
-    assert "of go: greedy, katago, mcts" in listing() and "of chess: mcts, stockfish" in listing()
+    assert "of go: greedy, katago, mcts" in listing()
+    assert "of chess: adaptive, mcts, stockfish" in listing()
     main(["--list"])
     assert "Chess-v0" in capsys.readouterr().out
 

@@ -22,7 +22,8 @@ STAND_IN = [sys.executable, str(Path(__file__).with_name("standin_engine.py"))]
 
 
 def staircase(env_id="ToyDrop-v0", steps=STEPS, **arguments):
-    return make(env_id, **{"staircase": steps, **FAST, **arguments})
+    """A staircase of game after game with no end, unless ``arguments`` say how many."""
+    return make(env_id, **{"staircase": steps, "games": None, **FAST, **arguments})
 
 
 def play(env, seed, moves=None):
@@ -39,21 +40,25 @@ def play(env, seed, moves=None):
 
 
 @pytest.mark.parametrize("arguments, said", [
-    ({"staircase": ["random"]}, "the specs of two opponents or more"),
-    ({"staircase": "random"}, "the specs of two opponents or more"),
-    ({"staircase": ["random", "nobody"]}, "no bot 'nobody'"),
-    ({"staircase": STEPS, "opponent": "greedy"}, "in place of an opponent"),
-    ({"staircase": STEPS, "staircase_start": 3}, "a step of the staircase, from 0 to 2"),
-    ({"staircase": STEPS, "staircase_start": True}, "a step of the staircase"),
+    ({"staircase": ["random"], "games": None}, "the specs of two opponents or more"),
+    ({"staircase": "random", "games": None}, "the specs of two opponents or more"),
+    ({"staircase": ["random", "nobody"], "games": None}, "no bot 'nobody'"),
+    ({"staircase": STEPS, "games": None, "opponent": "greedy"}, "in place of an opponent"),
+    ({"staircase": STEPS, "games": None, "staircase_start": 3},
+     "a step of the staircase, from 0 to 2"),
+    ({"staircase": STEPS, "games": None, "staircase_start": True}, "a step of the staircase"),
+    ({"staircase": STEPS}, "a staircase takes more than one game"),
     ({"staircase": STEPS, "games": 0}, "a whole number of games, 1 or more"),
-    ({"staircase_start": 1}, "are for a staircase"),
-    ({"games": 3}, "are for a staircase"),
+    ({"games": True}, "a whole number of games, 1 or more"),
+    ({"staircase_start": 1}, "staircase_start is for a staircase"),
 ])
 def test_what_is_no_staircase_is_refused_with_why(arguments, said):
     with pytest.raises(ValueError, match=said):
         make("ToyDrop-v0", **arguments)
     with pytest.raises(ValueError, match="a staircase is for games"):
         make("CaptureGo5x5-v0", staircase=STEPS, problems="capture-5x5")
+    with pytest.raises(ValueError, match="games is for games against a bot"):
+        make("CaptureGo5x5-v0", problems="capture-5x5", games=3)
 
 
 def test_a_game_won_is_followed_by_a_step_up_and_a_game_lost_by_a_step_down():
@@ -190,8 +195,8 @@ def test_the_provenance_names_every_opponent_of_the_staircase():
     said = env.provenance()
     assert said["opponent"] is None and said["replay"] == "seed and actions"
     assert said["staircase"] == {
-        "opponents": [resolve(spec, env.game).record() for spec in STEPS], "start": 1,
-        "games": 4}
+        "opponents": [resolve(spec, env.game).record() for spec in STEPS], "start": 1}
+    assert said["games"] == 4 and make("ToyDrop-v0").provenance()["games"] == 1
 
 
 def test_the_process_of_a_bot_plays_as_another_bot_when_asked():
@@ -247,6 +252,7 @@ def test_the_menu_offers_the_staircase_where_its_bots_can_be_made(monkeypatch):
     setup = StartMenu({"game": "Chess-v0", "opponent": STAIRCASE, "side": "black"}).setup()
     assert setup.arguments["staircase"] == list(make_game("chess").staircase)
     assert setup.arguments["staircase_start"] == 5 and "opponent" not in setup.arguments
+    assert setup.arguments["games"] is None
     assert setup.arguments["side"] == "black"
     assert setup.title() == "Chess-v0: a staircase of 20 opponents"
     assert STAIRCASE not in opponents(StartMenu({"game": "ToyDrop-v0"}))
@@ -260,7 +266,7 @@ def test_the_menu_offers_the_staircase_where_its_bots_can_be_made(monkeypatch):
 
 def test_a_staircase_of_stockfish_is_played_and_its_program_is_named_once(monkeypatch):
     monkeypatch.setenv("BOARDGAMES_STOCKFISH", " ".join(f'"{word}"' for word in STAND_IN))
-    env = make("Chess-v0", staircase=["stockfish?elo=100", "stockfish?elo=200"], games=1,
+    env = make("Chess-v0", staircase=["stockfish?elo=100", "stockfish?elo=200"], games=2,
                side="black", **FAST)
     try:
         said = env.provenance()["staircase"]["opponents"]
