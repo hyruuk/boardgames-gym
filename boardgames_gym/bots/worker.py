@@ -11,7 +11,8 @@ the episode is the same, since it counts ticks and reads no clock.
 
 ``python -m boardgames_gym.bots.worker`` is that process. It reads one line of JSON a request
 and writes one line a move: first which game, rules and bot; then, for each move asked for,
-the position a game started from, the moves played since, and the seed.
+the position a game started from, the moves played since, and the seed. A request may name
+another bot (``spec``): the process plays as that one from then on.
 """
 
 from __future__ import annotations
@@ -61,10 +62,15 @@ class Worker:
         self._send(self._first)
         self._take()
 
-    def ask(self, start: str, moves: list[str], seed: int) -> None:
+    def ask(self, start: str, moves: list[str], seed: int, spec: str | None = None) -> None:
         """Ask for the bot's move after ``moves``, played from the position ``start``. It
-        never waits: a move asked for before and never taken is given up."""
-        request = {"start": start, "moves": list(moves), "seed": seed}
+        never waits: a move asked for before and never taken is given up.
+
+        :param spec: the bot that is asked, when it is not the one the process was started
+            with: the process plays as that bot until another is named.
+        """
+        request = {"start": start, "moves": list(moves), "seed": seed,
+                   "spec": self._first["spec"] if spec is None else spec}
         if self._asked is not None:
             if request == self._asked:
                 return                      # asked already: its answer is on the way
@@ -166,7 +172,8 @@ def serve() -> None:
         first = json.loads(requests.readline())
         importlib.import_module(first["module"])    # where the game registers itself
         game = make_game(first["game"], **first["rules"])
-        bot = make(resolve(first["spec"], game), game)
+        spec = first["spec"]
+        bot = make(resolve(spec, game), game)
     except Exception as error:      # whatever it is, the env has to hear of it
         say({"error": repr(error)})
         return
@@ -175,6 +182,10 @@ def serve() -> None:
     for line in requests:
         request = json.loads(line)
         try:
+            if request.get("spec", spec) != spec:
+                # Another bot from now on; the one before is let go, with what it runs.
+                spec = request["spec"]
+                bot = make(resolve(spec, game), game)
             moves = request["moves"]
             if request["start"] != start or moves[:len(played)] != played:
                 start, played, state = request["start"], [], game.decode(request["start"])

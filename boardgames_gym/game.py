@@ -204,6 +204,9 @@ class Game(abc.ABC):
     #: the general ones. A menu starts on the middle one, or on the nearest to it that this
     #: computer can play (a bot may need a program that is not there).
     opponents: ClassVar[tuple[str, ...]] = ()
+    #: The opponents of the game's own staircase, as bot specs, the weakest first: what a
+    #: menu plays when "staircase" is chosen for the opponent. None for a game without one.
+    staircase: ClassVar[tuple[str, ...]] = ()
     #: Questions about a state that the rules answer with yes or no, by name: the words
     #: asked, with ``{side}`` where the name of the player to move goes. :meth:`judge`
     #: answers them, and a trial design asks them of the positions of a bank.

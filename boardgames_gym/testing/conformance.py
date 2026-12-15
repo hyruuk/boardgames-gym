@@ -18,7 +18,7 @@ from collections.abc import Callable
 import numpy as np
 
 from ..bots import Unavailable
-from ..bots.registry import GENERIC_BOTS, resolve
+from ..bots.registry import DEFAULT_BOT, GENERIC_BOTS, resolve
 from ..bots.registry import make as make_bot
 from ..core.buttons import BUTTON_COUNT
 from ..core.picks import pick_tree, reading_order
@@ -429,6 +429,45 @@ def _difference(one: tuple, other: tuple) -> str:
     return "nothing"
 
 
+def check_staircase(env_id: str) -> None:
+    """In a staircase of opponents, the game after a game won is one step up, the game after
+    a game lost one step down, and the game after a draw on the same step, never off either
+    end; the episode ends after its games; and a savestate taken after its first game goes
+    on exactly as the env did."""
+    arguments = {"staircase": [DEFAULT_BOT] * 3, "staircase_start": 1, "games": 2,
+                 "side": "random", "fixation_seconds": [0.0, 0.05], "reply_seconds": 0.0,
+                 "feedback_seconds": 0.05}
+    env = make_env(env_id, **arguments)
+    player, draws = MoveActions(env), Draws(_seed(env_id, 23))
+    _, info = player.reset(seed=_seed(env_id, 29) % 2 ** 31)
+    saved, played, record, terminated = None, [], [], False
+    while not terminated:
+        if saved is None and info["games"] == 1:
+            saved = (env.get_state(), len(played))
+        played.append(draws.choice(info["legal_moves"]))
+        _, reward, terminated, _, info = player.step(played[-1])
+        record.append((env.sample(), reward))
+    results = env.results()
+    assert [info["games"], len(results)] == [2, 2], f"an episode of 2 games had {results!r}"
+    level = 1
+    for number, result in enumerate(results):
+        assert result["level"] == level, (
+            f"game {number + 1} was played on step {result['level']}, not {level}: {results!r}")
+        level = min(max(level + {"won": 1, "lost": -1}.get(result["outcome"], 0), 0), 2)
+    assert saved is not None, "no state was taken between the two games"
+    other = make_env(env_id, **arguments)
+    other.reset(seed=1)
+    other.set_state(saved[0])
+    again = MoveActions(other)
+    for place in range(saved[1], len(played)):
+        reward = again.step(played[place])[1]
+        now = (other.sample(), None, reward, None)
+        assert now == (record[place][0], None, record[place][1], None), (
+            f"from the state taken after the first game, move {place + 1} differs: "
+            f"{_difference(now, (record[place][0], None, record[place][1], None))}")
+    assert other.results() == results
+
+
 def check_scene(env_id: str) -> None:
     """A frame is what its scene says: a cross during the fixation, then every piece on a
     spot and the cursor on one; and it is drawn once for a scene."""
@@ -551,4 +590,4 @@ CHECKS: tuple[Callable[[str], None], ...] = (
     check_rules, check_board, check_cursor, check_playouts, check_decode, check_judgements,
     check_bots,
     check_gymnasium, check_mashing, check_buttons_play_every_move, check_savestate,
-    check_scene, check_problems, check_other_process)
+    check_staircase, check_scene, check_problems, check_other_process)

@@ -27,6 +27,7 @@ and 2100, which is what two players of one strength score.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import math
 import os
@@ -263,7 +264,6 @@ class Stockfish:
         self.elo = elo
         self._command = found(program)
         self._engine: Engine | None = None
-        self._about: dict[str, str] | None = None
 
     def _running(self) -> Engine:
         """The engine, started when it is first needed."""
@@ -286,11 +286,19 @@ class Stockfish:
     def about(self) -> dict[str, Any]:
         """The program this bot's moves come from: the name it gives itself, and the hash of
         its file. An episode replays with the same program."""
-        if self._about is None:
-            path = os.path.realpath(self._command[-1])
-            digest = hashlib.sha256()
-            with open(path, "rb") as file:
-                for block in iter(lambda: file.read(1 << 20), b""):
-                    digest.update(block)
-            self._about = {"name": self._running().name, "sha256": digest.hexdigest()}
-        return self._about
+        return dict(_program(tuple(self._command)))
+
+
+@functools.cache
+def _program(command: tuple[str, ...]) -> dict[str, str]:
+    """What ``command`` runs: the name the program gives itself and the hash of its file.
+    It is asked once a command: every strength of one program is the same program."""
+    digest = hashlib.sha256()
+    with open(os.path.realpath(command[-1]), "rb") as file:
+        for block in iter(lambda: file.read(1 << 20), b""):
+            digest.update(block)
+    engine = Engine(command)
+    try:
+        return {"name": engine.name, "sha256": digest.hexdigest()}
+    finally:
+        engine.close()

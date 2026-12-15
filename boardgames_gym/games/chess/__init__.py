@@ -76,6 +76,8 @@ class Chess(Game):
     opponents = ("random", "greedy", "alphabeta?depth=2", "stockfish?elo=400",
                  "stockfish?elo=800", "stockfish?elo=1200", "stockfish?elo=1600",
                  "stockfish?elo=2000", "stockfish?elo=2400", "stockfish?elo=2800")
+    #: Twenty steps of 100 Elo, from a player who hangs every piece to a strong club player.
+    staircase = tuple(f"stockfish?elo={elo}" for elo in range(100, 2001, 100))
     judgements = {"mate_in_1": "Can {side} give checkmate with one move?",
                   "check": "Is {side} in check?"}
 

@@ -60,7 +60,7 @@ from ..render.draw import (BACKGROUND, CANDIDATE, DIM_TEXT, INK, PANEL, PANEL_ED
 from ..render.fonts import Fonts  # noqa: E402
 from ..render.layout import FRAME_SIZE  # noqa: E402
 from ..render.shapes import Patches, Pen, rect  # noqa: E402
-from .menu import Row, Setup, StartMenu  # noqa: E402
+from .menu import Row, Setup, StartMenu, against  # noqa: E402
 from .settings import load, save  # noqa: E402
 
 #: The keys that hold each button.
@@ -606,6 +606,8 @@ def setup_from(options: argparse.Namespace) -> Setup | None:
             arguments[name] = getattr(options, name)
     if isinstance(arguments.get("side"), str) and arguments["side"].isdecimal():
         arguments["side"] = int(arguments["side"])
+    if "opponent" in arguments:
+        arguments |= against(options.game, arguments.pop("opponent"))
     if options.fixation_seconds:
         seconds = options.fixation_seconds
         arguments["fixation_seconds"] = seconds[0] if len(seconds) == 1 else list(seconds[:2])
@@ -622,7 +624,10 @@ def parser() -> argparse.ArgumentParser:
     made.add_argument("--game", metavar="ENV_ID", help="the env to play, as --list gives them")
     made.add_argument("--rule", action="append", type=_rule, metavar="NAME=VALUE",
                       help="a rule of the game, over the env id's own (again for another)")
-    made.add_argument("--opponent", metavar="SPEC", help="the bot to play against")
+    made.add_argument("--opponent", metavar="SPEC",
+                      help="the bot to play against; 'staircase' for the game's own "
+                           "staircase of bots, a step up after a game won and a step down "
+                           "after a game lost")
     made.add_argument("--side", help="the player's side: its name, its number, or random")
     made.add_argument("--problems", metavar="PACK",
                       help="play the problems of this pack: a pack of the game's, or a file")

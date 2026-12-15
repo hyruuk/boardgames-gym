@@ -88,13 +88,32 @@ The ranks are those of the people whose games the network learned from, on 19 li
 
 KataGo does not play capture-go. The release that gives the network states no licence for it other than the one of KataGo's repository.
 
+## A staircase of bots
+
+With `staircase` in place of `opponent`, an episode is game after game, and the participant's results choose each opponent. After a game the participant wins, the next game is against the bot one step up. After a game lost, it is against the bot one step down. After a draw, it is the same bot. The level the participant settles on is the one where they win about as often as they lose.
+
+```python
+steps = [f"stockfish?elo={elo}" for elo in range(100, 2001, 100)]
+env = gymnasium.make("Chess-v0", staircase=steps, staircase_start=5, side="white")
+```
+
+| Argument | Meaning |
+|---|---|
+| `staircase` | The specs of the opponents, two or more, the weakest first. The env makes each of them when it is made, so a staircase with a bot that this computer cannot run is refused at once |
+| `staircase_start` | The step of the first game, from 0 |
+| `games` | How many games an episode holds. Without it the episode has no end: whoever steps the env stops it |
+
+Each game gives its own reward, and its result stays on the screen for `feedback_seconds`. With `fixation_seconds`, a cross comes before each game, of a length drawn again for each. A tick's record names the opponent of the game (`opponent`), its step (`level`), and how many games of the episode are over (`games`); `env.results()` lists the games that are over, each with its level, its opponent, its outcome and its number of moves. A savestate holds all of it, so an episode that is stopped in its fifth game goes on from there.
+
+Chess and Go each have a staircase of their own, of twenty steps: Stockfish from 100 to 2000 Elo by hundreds, and KataGo from 20 kyu to 1 kyu. `boardgames-play --game Chess-v0 --opponent staircase` plays it, begun a quarter of the way up, and the start menu offers it as the last opponent on a computer that has the program.
+
 ## When a bot's move is played
 
 The participant plays; `reply_seconds` later, counted in ticks, the bot's move is played. A bot that searches (`alphabeta`, `mcts`) is asked for its move in a process of its own the moment the participant has played, so the ticks in between are on time. If its answer is not there when the move is due, that one tick waits for it.
 
 A window must not wait: `env.thinking()` says whether the next `step` would, and what steps the env can hold its ticks until it does not. `boardgames-play` does, and shows that the opponent is thinking. An experiment has a frame to show at each tick, so it takes a bot that answers within `reply_seconds`.
 
-A bot's move follows from the state and a seed alone, and the seed from the episode's seed and the move's number. So the same episode seed and the same actions give the same game, in another process and on another computer, whether the answer came early or late: an episode replays from its seed and its actions (`env.provenance()["replay"]`).
+A bot's move follows from the state and a seed alone, and the seed from the episode's seed and the move's number (in a staircase, from the game's number too). So the same episode seed and the same actions give the same game, in another process and on another computer, whether the answer came early or late: an episode replays from its seed and its actions (`env.provenance()["replay"]`).
 
 ## A game's own bots, and how good a state is
 

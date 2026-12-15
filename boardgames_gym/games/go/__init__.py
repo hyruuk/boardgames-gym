@@ -94,6 +94,8 @@ class Go(Game):
     opponents = ("random", "greedy", "mcts?playouts=300", "mcts?playouts=1000",
                  "katago?rank=20k", "katago?rank=15k", "katago?rank=10k", "katago?rank=5k",
                  "katago?rank=1d")
+    #: Twenty steps of one rank, from 20 kyu to 1 kyu.
+    staircase = tuple(f"katago?rank={rank}k" for rank in range(20, 0, -1))
     judgements = {"capture_in_1": "Can {side} capture a stone with one move?",
                   "atari": "Can a stone of {side} be captured with one move?"}
 

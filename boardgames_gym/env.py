@@ -43,7 +43,7 @@ from typing import Any
 import gymnasium
 import numpy as np
 
-from .bots.registry import DEFAULT_BOT, make, resolve
+from .bots.registry import DEFAULT_BOT, BotDescription, make, resolve
 from .bots.worker import Worker
 from .core.buttons import (BACK, BUTTON_COUNT, BUTTONS, DIRECTIONS, NEXT, OPTIONS, SELECT,
                            Buttons)
@@ -68,11 +68,12 @@ ON_WRONG = ("fail", "retry")
 #: The fields of :meth:`BoardEnv.sample`, in order.
 SAMPLE_FIELDS = ("tick", "phase", "position", "to_move", "side", "ply", "cursor", "picked",
                  "focus", "asking", "move", "move_by", "events", "early_presses", "rt_ticks",
-                 "outcome", "reason", "problem", "format", "step", "chosen")
+                 "outcome", "reason", "problem", "format", "step", "chosen", "opponent",
+                 "level", "games")
 #: What a draw is for, mixed with an episode's root to seed it.
 _FOR_SIDE, _FOR_FIXATION, _FOR_CHANCE, _FOR_BOT = 1, 2, 3, 4
 #: The savestate's layout: a state of another number is refused.
-_STATE_SCHEMA = 2
+_STATE_SCHEMA = 3
 #: The word the feedback phase shows for the reason an attempt ended.
 _FEEDBACK_WORDS = {"solved": "correct", "timeout": "too late"}
 
@@ -100,6 +101,11 @@ class _Episode:
     :ivar step: how many moves of the problem's setup and line are played.
     :ivar chosen: the answer given on the latest tick: a move, an option's move, yes or no,
         a target.
+    :ivar level: the step of the staircase that the game is played at; -1 without a
+        staircase.
+    :ivar results: the games of a staircase that are over, each as its level, its outcome,
+        its reason and how many moves it had. ``start`` and ``moves`` are of the game that
+        is played now.
     """
 
     root: int
@@ -136,6 +142,8 @@ class _Episode:
     step: int = 0
     previewed: bool = False
     chosen: str = ""
+    level: int = -1
+    results: list[list[Any]] = field(default_factory=list)
 
 
 class BoardEnv(gymnasium.Env):
@@ -156,6 +164,13 @@ class BoardEnv(gymnasium.Env):
     **A game** (``problems`` is None). An episode is one game against ``opponent``. The
     reward is 1 on the tick the participant wins, -1 on the tick they lose, 0 otherwise.
 
+    **A staircase** (``staircase`` lists opponents, the weakest first). An episode is game
+    after game. After a game the participant wins, the next one is against the opponent one
+    step up; after a game lost, one step down; after a draw, the same one. The level the
+    participant plays at is then where they win about as often as they lose. The reward is
+    that of each game, and the episode ends after ``games`` games, or goes on until whoever
+    steps the env stops.
+
     **Problems** (``problems`` names a pack). An episode is one attempt at one problem:
     ``reset(seed=s)`` plays the problem at place ``s`` of the pack's order (``order``; a
     reset without a seed plays the one after the last), and
@@ -163,13 +178,19 @@ class BoardEnv(gymnasium.Env):
     The participant is the player to move in the problem. The reward is 1 on the tick the
     attempt is passed, 0 otherwise.
 
-    Either way the episode terminates when the ``feedback`` phase is over; it is never
-    truncated.
+    The episode terminates when the ``feedback`` phase of its game, of its last game or of
+    its attempt is over; it is never truncated.
 
     :param game: the registered game's name (``go``). The env ids give it, with the game's
         rules: ``gymnasium.make("CaptureGo-v0")``.
     :param fps: ticks a second. Every argument in seconds is turned into ticks with it.
-    :param opponent: in a game, the bot the participant plays against, by its spec.
+    :param opponent: in a game, the bot the participant plays against, by its spec; the
+        bot that plays at random when nothing names one.
+    :param staircase: in place of ``opponent``, the specs of the opponents of a staircase,
+        two or more, the weakest first.
+    :param staircase_start: the step of the staircase the first game is played at, from 0.
+    :param games: how many games an episode of a staircase holds; None for game after game
+        with no end.
     :param side: in a game, the participant's player: its number, its name (``black``), or
         ``random`` (drawn from the episode's seed).
     :param problems: a pack of the game's own by its name, a pack file by its path, or the
@@ -206,8 +227,9 @@ class BoardEnv(gymnasium.Env):
 
     metadata = {"render_modes": ["rgb_array"], "render_fps": 60}
 
-    def __init__(self, game: str, *, fps: float = 60, opponent: str = DEFAULT_BOT,
-                 side: int | str = 0,
+    def __init__(self, game: str, *, fps: float = 60, opponent: str | None = None,
+                 staircase: Sequence[str] | None = None, staircase_start: int = 0,
+                 games: int | None = None, side: int | str = 0,
                  problems: str | Path | Sequence[Mapping[str, Any]] | None = None,
                  order: str = "sequence", fixation_seconds: float | Sequence[float] = 0.0,
                  preview_seconds: float = 0.0, response_seconds: float | None = None,
@@ -235,14 +257,18 @@ class BoardEnv(gymnasium.Env):
         self._board = self._game.board()
         self._check_the_game()
         self._side = self._side_named(side)
-        self._opponent = resolve(opponent, self._game)
+        self._steps = self._staircase(staircase, staircase_start, games, opponent, problems)
+        self._first_level, self._games = staircase_start, games
+        self._opponent = (self._steps[staircase_start] if self._steps
+                          else resolve(DEFAULT_BOT if opponent is None else opponent, self._game))
         self._bot = make(self._opponent, self._game)
         self._pack: Pack | None = None if problems is None else find(self._game, problems)
         # A bot that searches answers from a process of its own: a tick never waits for it,
-        # but the one its move is due on.
+        # but the one its move is due on. A staircase with one such bot asks them all there.
         self._worker: Worker | None = None
-        if self._pack is None and getattr(self._bot, "slow", False):
-            self._worker = Worker(self._game, opponent)
+        bots = [make(step, self._game) for step in self._steps] or [self._bot]
+        if self._pack is None and any(getattr(bot, "slow", False) for bot in bots):
+            self._worker = Worker(self._game, self._opponent.spec)
         for name, value, allowed in (("order", order, ORDERS), ("feedback", feedback, FEEDBACKS),
                                      ("on_wrong", on_wrong, ON_WRONG),
                                      ("yes_option", yes_option, (1, 2))):
@@ -316,7 +342,9 @@ class BoardEnv(gymnasium.Env):
                 side = Draws(mix(root, _FOR_SIDE)).below(self._game.players)
             self._state = self._game.initial()
             episode = _Episode(root, side, self._game.encode(self._state),
-                               middle(self._layout(side)), fixation_ticks=fixation)
+                               middle(self._layout(side)), fixation_ticks=fixation,
+                               level=self._first_level if self._steps else -1)
+            self._meet(episode.level)
         else:
             place, index = self._place_and_index(seed, options)
             problem = self._pack.problems[index]
@@ -375,7 +403,7 @@ class BoardEnv(gymnasium.Env):
             if episode.tick >= episode.fixation_ticks + self._attempt_ticks:
                 self._enter("done")
         elif episode.phase_tick >= self._feedback_ticks:
-            self._enter(self._rest_or_done())
+            self._after_the_feedback()
         self._keep_selection()
         return self._observation(), reward, episode.phase == "done", False, self._info()
 
@@ -466,7 +494,11 @@ class BoardEnv(gymnasium.Env):
         a target); else -1 and "". ``outcome`` (one of :data:`OUTCOMES`, or "") and
         ``reason`` say how the episode ended. ``problem`` is the problem attempted, as
         ``PACK/ID``, ``format`` its format (``game`` in a game) and ``step`` how many moves
-        of its setup and line are played.
+        of its setup and line are played. ``opponent`` is the spec of the bot the game is
+        played against ("" for a problem). In a staircase, ``level`` is the step the game is
+        played at (-1 otherwise) and ``games`` how many games of the episode are over;
+        ``outcome`` and ``reason`` are then those of the game that has just ended, while
+        its feedback is shown.
         """
         episode = self._started()
         mover = self._game.to_move(self._state)
@@ -478,22 +510,29 @@ class BoardEnv(gymnasium.Env):
                   " ".join(episode.events), episode.early_presses, episode.rt_ticks,
                   episode.outcome, episode.reason,
                   "" if problem is None else f"{self._pack.name}/{problem.id}",
-                  self._format(), episode.step, episode.chosen)
+                  self._format(), episode.step, episode.chosen,
+                  "" if self._pack is not None else self._opponent.spec, episode.level,
+                  len(episode.results))
         return dict(zip(SAMPLE_FIELDS, values, strict=True))
 
     def provenance(self) -> dict[str, Any]:
         """What an episode depends on besides its seed and its actions: the package's version,
         the game and its rules, the tick rate and every length in ticks, the buttons, the
-        opponent, the pack with its hash and its order, and what an episode replays from
-        (``replay``: ``"seed and actions"`` when the opponent is deterministic)."""
+        opponent or the staircase of them, the pack with its hash and its order, and what an
+        episode replays from (``replay``: ``"seed and actions"`` when every opponent is
+        deterministic)."""
         pack = self._pack
+        opponents = self._steps or (self._opponent,)
         return {
             "boardgames_gym_version": importlib.metadata.version("boardgames-gym"),
             "game": self._game.name, "rules": self._game.describe(), "fps": self._fps,
             "buttons": list(BUTTONS),
             "side": "random" if self._side is None else self._game.player_names[self._side],
-            "opponent": self._opponent_record(),
-            "replay": ("seed and actions" if self._opponent.deterministic
+            "opponent": None if self._steps else self._record(self._opponent),
+            "staircase": None if not self._steps else {
+                "opponents": [self._record(step) for step in self._steps],
+                "start": self._first_level, "games": self._games},
+            "replay": ("seed and actions" if all(one.deterministic for one in opponents)
                        else "seed, actions and returned moves"),
             "problems": None if pack is None else {
                 "pack": pack.name, "sha256": pack.sha256, "count": len(pack.problems),
@@ -509,11 +548,19 @@ class BoardEnv(gymnasium.Env):
             "option_labels": list(self._option_labels), "render_size": list(self._size),
         }
 
-    def _opponent_record(self) -> dict[str, Any]:
-        """The opponent's spec, taken apart; and, for a bot whose moves come from a program
+    def results(self) -> list[dict[str, Any]]:
+        """The games of the episode's staircase that are over, in order: for each the
+        ``level`` it was played at, its ``opponent`` (the spec), its ``outcome`` and its
+        ``reason``, and how many ``moves`` it had. Empty without a staircase."""
+        return [{"level": level, "opponent": self._steps[level].spec, "outcome": outcome,
+                 "reason": reason, "moves": moves}
+                for level, outcome, reason, moves in self._started().results]
+
+    def _record(self, opponent: BotDescription) -> dict[str, Any]:
+        """An opponent's spec, taken apart; and, for a bot whose moves come from a program
         outside this package, what the bot says of that program (its name, its hash)."""
-        record = self._opponent.record()
-        about = getattr(self._bot, "about", None)
+        record = opponent.record()
+        about = getattr(make(opponent, self._game), "about", None)
         if about is not None and self._pack is None:
             record["program"] = about()
         return record
@@ -637,6 +684,7 @@ class BoardEnv(gymnasium.Env):
         return json.dumps({"schema": _STATE_SCHEMA, "game": self._game.name,
                            "rules": self._game.describe(),
                            "pack": "" if self._pack is None else self._pack.sha256,
+                           "staircase": [step.spec for step in self._steps],
                            **dataclasses.asdict(episode)}, separators=(",", ":")).encode()
 
     def set_state(self, state: bytes) -> None:
@@ -648,12 +696,16 @@ class BoardEnv(gymnasium.Env):
         """
         try:
             saved = json.loads(state)
-            header = tuple(saved.pop(key) for key in ("schema", "game", "rules", "pack"))
+            header = tuple(saved.pop(key) for key in ("schema", "game", "rules", "pack",
+                                                      "staircase"))
             if header != (_STATE_SCHEMA, self._game.name, self._game.describe(),
-                          "" if self._pack is None else self._pack.sha256):
-                raise ValueError("it is of another game, of other rules, of other problems "
-                                 "or of another version")
+                          "" if self._pack is None else self._pack.sha256,
+                          [step.spec for step in self._steps]):
+                raise ValueError("it is of another game, of other rules, of other problems, "
+                                 "of another staircase or of another version")
             episode = _Episode(**saved)
+            if episode.level >= len(self._steps) or (episode.level < 0) == bool(self._steps):
+                raise ValueError(f"level {episode.level} is no step of the staircase")
             position = self._game.decode(episode.start)
             for move in episode.moves:
                 position = self._game.apply(position, move)
@@ -667,10 +719,11 @@ class BoardEnv(gymnasium.Env):
         self._selection = Selection(episode.cursor, episode.picked, episode.focus,
                                     episode.asking)
         self._tree = None
+        self._meet(episode.level)
         if episode.phase == "response" and self._format() in ("game", "play"):
             self._tree = self._pick_tree()
         if episode.phase == "reply" and episode.reply is None:
-            self._worker.ask(episode.start, episode.moves, self._bots_seed())
+            self._ask_the_bot()
 
     # ---- an episode's course -----------------------------------------------------------
 
@@ -811,14 +864,21 @@ class BoardEnv(gymnasium.Env):
             self._wait_for(self._checked(self._bot.choose(game, self._state, self._bots_seed())),
                            "bot")
         else:
-            self._worker.ask(episode.start, episode.moves, self._bots_seed())
+            self._ask_the_bot()
             self._wait_for(None, "bot")
         return 0.0
 
     def _bots_seed(self) -> int:
         """What the bot draws from for its next move: the episode's root and the move's
-        number."""
-        return mix(self._episode.root, _FOR_BOT, len(self._episode.moves))
+        number; and, after the first game of a staircase, the game's number."""
+        episode = self._episode
+        played = (len(episode.results),) if episode.results else ()
+        return mix(episode.root, _FOR_BOT, len(episode.moves), *played)
+
+    def _ask_the_bot(self) -> None:
+        """Ask the bot's process for the move that comes next."""
+        episode = self._episode
+        self._worker.ask(episode.start, episode.moves, self._bots_seed(), self._opponent.spec)
 
     def _bots_move(self) -> str:
         """The move asked of the bot's process, waited for if it is not there yet."""
@@ -871,9 +931,52 @@ class BoardEnv(gymnasium.Env):
 
     def _finish(self, outcome: str, reason: str) -> float:
         """End the game or the attempt; return an attempt's reward."""
-        self._episode.outcome, self._episode.reason = outcome, reason
-        self._enter("feedback" if self._feedback_ticks else self._rest_or_done())
+        episode = self._episode
+        episode.outcome, episode.reason = outcome, reason
+        if episode.level >= 0:
+            episode.results.append([episode.level, outcome, reason, len(episode.moves)])
+        if self._feedback_ticks:
+            self._enter("feedback")
+        else:
+            self._after_the_feedback()
         return 1.0 if outcome == "passed" else 0.0
+
+    def _after_the_feedback(self) -> None:
+        """Go to what follows a result: the next game of a staircase, the rest of an
+        attempt's time, or the end."""
+        episode = self._episode
+        if episode.level >= 0 and (self._games is None or len(episode.results) < self._games):
+            self._next_game()
+        else:
+            self._enter(self._rest_or_done())
+
+    def _next_game(self) -> None:
+        """Start the next game of a staircase: against the opponent one step up after a game
+        won, one step down after a game lost, the same one after a draw."""
+        episode = self._episode
+        moved = {"won": 1, "lost": -1}.get(episode.results[-1][1], 0)
+        episode.level = min(max(episode.level + moved, 0), len(self._steps) - 1)
+        self._meet(episode.level)
+        self._state = self._game.initial()
+        episode.start = self._game.encode(self._state)
+        episode.moves, episode.movers = [], []
+        episode.last_cells, episode.last_said = [], ""
+        episode.outcome = episode.reason = ""
+        self._selection.cursor = middle(self._layout(episode.side))
+        low, high = self._fixation_range
+        episode.fixation_ticks = low + Draws(mix(
+            episode.root, _FOR_FIXATION, len(episode.results))).below(high - low + 1)
+        if episode.fixation_ticks:
+            self._enter("fixation")
+        else:
+            self._enter("reply")            # a phase of no input, left at once
+            self._go_on()
+
+    def _meet(self, level: int) -> None:
+        """Take the staircase's opponent of ``level`` as the one that plays."""
+        if level >= 0 and self._opponent is not self._steps[level]:
+            self._opponent = self._steps[level]
+            self._bot = make(self._opponent, self._game)
 
     def _check_the_attempts_fit(self) -> None:
         """:raises ValueError: a problem of the pack can take longer than
@@ -1149,6 +1252,32 @@ class BoardEnv(gymnasium.Env):
             code: painter.replace("sprite:", f"sprite:{self._game.name}/", 1)
             if painter.startswith("sprite:") else painter
             for code, painter in self._game.piece_codes.items()}
+
+    def _staircase(self, staircase: Any, start: Any, games: Any, opponent: str | None,
+                   problems: Any) -> tuple[BotDescription, ...]:
+        """The opponents of the staircase, each checked; none without a staircase.
+
+        :raises ValueError: the staircase, its start or its games are not what they say, or
+            come with what they do not go with.
+        """
+        if staircase is None:
+            if start != 0 or games is not None:
+                raise ValueError("staircase_start and games are for a staircase")
+            return ()
+        if problems is not None or opponent is not None:
+            raise ValueError("a staircase is for games, and in place of an opponent")
+        if isinstance(staircase, (str, bytes)) or not isinstance(staircase, Sequence) or len(
+                staircase) < 2:
+            raise ValueError(f"staircase {staircase!r}: the specs of two opponents or more, "
+                             f"the weakest first")
+        steps = tuple(resolve(spec, self._game) for spec in staircase)
+        if isinstance(start, bool) or not isinstance(start, int) or not 0 <= start < len(steps):
+            raise ValueError(f"staircase_start {start!r}: a step of the staircase, from 0 to "
+                             f"{len(steps) - 1}")
+        if games is not None and (isinstance(games, bool) or not isinstance(games, int)
+                                  or games < 1):
+            raise ValueError(f"games {games!r}: a whole number of games, 1 or more, or None")
+        return steps
 
     def _side_named(self, side: int | str) -> int | None:
         """The participant's player, or None when it is drawn each episode."""

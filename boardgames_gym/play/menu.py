@@ -21,6 +21,9 @@ from ..problems.files import packs_for
 #: The opponents the menu offers for any game, weakest first.
 OPPONENTS = ("random", "greedy", "alphabeta?depth=1", "alphabeta?depth=2", "alphabeta?depth=3",
              "alphabeta?depth=4", "mcts?playouts=50", "mcts?playouts=200", "mcts?playouts=1000")
+#: What the opponent is called when it is the game's own staircase: game after game, each
+#: against a stronger bot after a game won and against a weaker one after a game lost.
+STAIRCASE = "staircase"
 #: The time limits the menu offers for a problem, in seconds; None for as long as it takes.
 TIME_LIMITS = (None, 5.0, 10.0, 20.0, 30.0, 60.0)
 #: The fixations the menu offers before a problem: none, a fixed one, one drawn from a range.
@@ -87,6 +90,8 @@ class Setup:
         """What is played, in a line."""
         if self.problems:
             return f"{self.env_id}: problems of {self.arguments['problems']}"
+        if "staircase" in self.arguments:
+            return f"{self.env_id}: a staircase of {len(self.arguments['staircase'])} opponents"
         return f"{self.env_id} against {self.arguments.get('opponent', 'random')}"
 
 
@@ -130,6 +135,8 @@ class StartMenu:
             offered = game.opponents or (*OPPONENTS, *own)
             start_on = _nearest_that_plays(game, offered) if game.opponents else (
                 "alphabeta?depth=2")
+            if _plays_its_staircase(game):
+                offered = (*offered, STAIRCASE)
             rows += [self._row("opponent", "Opponent", offered, start_on),
                      self._row("side", "You play", (*game.player_names, "random"))]
         rows += [self._row("show_targets", "Hints", (False, True)),
@@ -171,7 +178,7 @@ class StartMenu:
                           "fixation_seconds": chosen["fixation"],
                           "on_wrong": chosen["on_wrong"], "feedback": chosen["feedback"]}
         else:
-            arguments |= {"opponent": chosen["opponent"], "side": chosen["side"]}
+            arguments |= {**against(chosen["game"], chosen["opponent"]), "side": chosen["side"]}
         return Setup(chosen["game"], arguments, chosen.get("on_fail", "next"),
                      fullscreen=chosen["fullscreen"])
 
@@ -194,6 +201,29 @@ class StartMenu:
             return make_game(name, **{**rules, **chosen}), ""
         except ValueError as error:
             return None, str(error)
+
+
+def against(env_id: str, opponent: str) -> dict[str, Any]:
+    """The env's arguments that say who is played against: ``opponent``, or, when it is
+    :data:`STAIRCASE`, the staircase of the env's game, begun a quarter of the way up.
+
+    :raises ValueError: the game has no staircase.
+    """
+    if opponent != STAIRCASE:
+        return {"opponent": opponent}
+    name, rules = envs()[env_id]
+    steps = make_game(name, **rules).staircase
+    if not steps:
+        raise ValueError(f"{env_id} has no staircase of its own")
+    return {"staircase": list(steps), "staircase_start": len(steps) // 4}
+
+
+def _plays_its_staircase(game: Game) -> bool:
+    """Whether the game has a staircase and this computer can make each of its opponents."""
+    try:
+        return bool(game.staircase) and all(resolve(spec, game) for spec in game.staircase)
+    except ValueError:
+        return False
 
 
 def _nearest_that_plays(game: Game, offered: tuple[str, ...]) -> str:

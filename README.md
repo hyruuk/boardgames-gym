@@ -65,6 +65,8 @@ Problems are played the same way: `gymnasium.make("Chess-v0", problems="mate-in-
 
 The opponent is `random`, `greedy`, `alphabeta?depth=N` or `mcts?playouts=N`. Go has a `greedy` and an `mcts` of its own, which pass and count. On a computer that has the engine, chess also has `stockfish?elo=N`, from 0 to 3000 Elo ([Stockfish](https://stockfishchess.org)), and Go has `katago?rank=R`, which plays as people from 20 kyu to 9 dan play ([KataGo](https://github.com/lightvector/KataGo)): [docs/bots.md](docs/bots.md).
 
+With `staircase=[...]` in place of `opponent`, an episode is game after game against a list of bots, the weakest first: a step up after a game won, a step down after a game lost. `boardgames-play --game Chess-v0 --opponent staircase` plays chess's own, twenty steps from 100 to 2000 Elo.
+
 An action is twelve buttons, each held or not during the tick:
 
 | Index | Button | What a press does |

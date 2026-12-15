@@ -20,7 +20,7 @@ Read the [rules for changing this repository](../AGENTS.md) first. They are shor
 | `counted(state, move)` | no | The cells that count for a side in a way the pieces do not show (a territory's points, a dead stone), each with that side's piece code; with `move`, as they would count if that move were played |
 | `chance_outcomes` | no | What is drawn, with weights, when `to_move` returns `CHANCE` |
 | `menu` | no | The rules the start menu of `boardgames-play` lets a player change, each with the values to choose among |
-| `evaluate(state, player)`, `bots`, `opponents` | no | How good a state is for a player, which the bots that look ahead rank states with; bots of the game's own; the opponents a menu offers ([bots.md](bots.md)) |
+| `evaluate(state, player)`, `bots`, `opponents`, `staircase` | no | How good a state is for a player, which the bots that look ahead rank states with; bots of the game's own; the opponents a menu offers; the opponents of the game's staircase, the weakest first ([bots.md](bots.md)) |
 | `features(state)` | no | What a trial design may match positions on: counts of pieces, of legal moves ([trials.md](trials.md)) |
 | `judgements`, `judge(state, judgement)` | no | Questions about a state that the rules answer with yes or no, each with its words (`"Can {side} win with one move?"`), and the answer. A trial design asks them of the positions of a bank |
 

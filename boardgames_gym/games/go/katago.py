@@ -21,6 +21,7 @@ count is its own.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -242,7 +243,6 @@ class KataGo:
         self._command = found(program)
         self._network = network_file(network)
         self._engine: Engine | None = None
-        self._about: dict[str, str] | None = None
 
     def _running(self) -> Engine:
         """The engine, started when it is first needed."""
@@ -281,12 +281,21 @@ class KataGo:
         """The program and the network this bot's moves come from: the program's version and
         the hash of its file, the network's name and hash. An episode replays with the
         same two, on the same computer."""
-        if self._about is None:
-            self._about = {"name": f"KataGo {self._running().version}",
-                           "sha256": _hash(Path(os.path.realpath(self._command[-1]))),
-                           "network": self._network.name,
-                           "network_sha256": _hash(self._network)}
-        return self._about
+        return dict(_program(tuple(self._command), self._network))
+
+
+@functools.cache
+def _program(command: tuple[str, ...], network: Path) -> dict[str, str]:
+    """What ``command`` runs with ``network``: the program's version and the hash of its
+    file, the network's name and hash. It is asked once for the two: every rank of one
+    program with one network is the same program."""
+    engine = Engine(command, network)
+    try:
+        version = engine.version
+    finally:
+        engine.close()
+    return {"name": f"KataGo {version}", "sha256": _hash(Path(os.path.realpath(command[-1]))),
+            "network": network.name, "network_sha256": _hash(network)}
 
 
 def main() -> None:
