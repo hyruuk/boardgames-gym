@@ -40,7 +40,7 @@ Early. What is here now:
 
 | Game | Env ids | Packs of problems |
 |---|---|---|
-| Chess (the rules of [python-chess](https://github.com/niklasf/python-chess)) | `Chess-v0` | `core` (66,740 rated puzzles from [Lichess](https://database.lichess.org/#puzzles), in sixty categories), `mate-in-1`, `mate-in-1-choice`, `mate-in-1-judge`, `tactics-easy`, `tactics-medium`, `tactics-hard`, `cursor` |
+| Chess (the rules of [python-chess](https://github.com/niklasf/python-chess)) | `Chess-v0` | `basics` (2,496 problems made from the rules: how the pieces move, check, mate and stalemate, castling, en passant, promotion, what the pieces are worth), `core` (66,740 rated puzzles from [Lichess](https://database.lichess.org/#puzzles), in sixty categories), `mate-in-1`, `mate-in-1-choice`, `mate-in-1-judge`, `tactics-easy`, `tactics-medium`, `tactics-hard`, `cursor` |
 | Go, by rules of its own: a simple ko, a pass, and a count by area once the dead stones are taken off; and capture-go, which the first capture wins | `Go-v0` (9 by 9), `CaptureGo-v0` (7 by 7), `CaptureGo5x5-v0`; `size` gives another board, up to 19 by 19 | for boards of 5, 7 and 9 lines: `core-7x7` (500 to play: a capture with one move, a way out of atari, a capture in two), `capture-7x7`, `capture-choice-7x7`, `capture-judge-7x7`, `cursor-7x7` |
 
 Each env plays whole games against a bot, or attempts at problems, one an episode: a position, something to answer (a move, one of a few candidate moves, yes or no), a time limit. [docs/problems.md](docs/problems.md) is the reference.

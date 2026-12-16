@@ -110,9 +110,11 @@ def categories() -> tuple[Category, ...]:
 
 def fitted(themes: Sequence[str]) -> tuple[Category, str] | None:
     """The category of a puzzle that has these themes, and the theme by which it fits: the
-    first category that has one of them; None when no category has."""
+    first category that has one of them; None when no category has. A category with no
+    themes is one of the rules, which no puzzle is about."""
     for category in categories():
-        theme = next((theme for theme in category.found["themes"] if theme in themes), None)
+        theme = next((theme for theme in category.found.get("themes", ()) if theme in themes),
+                     None)
         if theme is not None:
             return category, theme
     return None

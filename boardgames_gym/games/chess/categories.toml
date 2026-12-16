@@ -3,7 +3,136 @@
 # A puzzle of Lichess's database takes the first category below that has one of its themes
 # (`themes`), so a narrow category stands before a wide one: a smothered mate in two is a
 # smothered mate, and a fork in a rook endgame is a fork. `stage` is the stage of the course
-# that teaches the category, and `teaches` the sentences of its lesson.
+# that teaches the category, and `teaches` the sentences of its lesson. The categories of the
+# rules have no themes: no puzzle is about them, and basics.py makes their problems.
+
+# ---- the rules and what the pieces are worth -----------------------------------------
+
+[[category]]
+id = "pieces.rook"
+stage = 1
+title = "The rook"
+teaches = ["The rook moves in a straight line, along its row or its column, as far as it likes.",
+           "It cannot jump: a piece in its way stops it."]
+
+[[category]]
+id = "pieces.bishop"
+stage = 1
+title = "The bishop"
+teaches = ["The bishop moves along a diagonal, as far as it likes.",
+           "It stays on squares of one colour, and it cannot jump over a piece."]
+
+[[category]]
+id = "pieces.queen"
+stage = 1
+title = "The queen"
+teaches = ["The queen moves like a rook and like a bishop: in a straight line or along a diagonal.",
+           "It cannot jump over a piece."]
+
+[[category]]
+id = "pieces.king"
+stage = 1
+title = "The king"
+teaches = ["The king moves one square, in any direction.",
+           "It may never move to a square that a piece of the other side attacks."]
+
+[[category]]
+id = "pieces.knight"
+stage = 1
+title = "The knight"
+teaches = ["The knight moves in an L: two squares in a straight line, then one to the side.",
+           "It is the only piece that jumps over the others."]
+
+[[category]]
+id = "pieces.pawn"
+stage = 1
+title = "The pawn"
+teaches = ["A pawn moves straight forward one square, or two from the square it started on.",
+           "It takes one square diagonally forward, and it never moves back."]
+
+[[category]]
+id = "pieces.capture"
+stage = 1
+title = "Taking a piece"
+teaches = ["A piece takes a piece of the other side by moving onto its square.",
+           "The piece taken leaves the board. No piece takes one of its own side."]
+
+[[category]]
+id = "rules.check"
+stage = 2
+title = "Check"
+format = "judge"
+teaches = ["A king is in check when a piece of the other side attacks it.",
+           "A piece attacks the king only when nothing stands in its way."]
+
+[[category]]
+id = "rules.checkmate"
+stage = 2
+title = "Checkmate"
+format = "judge"
+teaches = ["A king in check must get out of it: move away, put a piece in the way, or take the piece that gives check.",
+           "When no move gets it out of check, it is checkmate, and the game is over."]
+
+[[category]]
+id = "rules.stalemate"
+stage = 2
+title = "Stalemate"
+format = "judge"
+teaches = ["When the side to move has no legal move and its king is not in check, it is stalemate.",
+           "Stalemate ends the game as a draw: nobody wins."]
+
+[[category]]
+id = "mate.lone-king"
+stage = 2
+title = "Mating a lone king"
+teaches = ["A queen or a rook, with the help of the king, can checkmate a king that is left alone.",
+           "The lone king has to be at the edge of the board, with every square next to it attacked."]
+
+[[category]]
+id = "rules.castling"
+stage = 2
+title = "Castling"
+teaches = ["Castling moves the king two squares towards a rook, and the rook to the king's other side, in one move.",
+           "Neither of them may have moved before, and no piece may stand between them.",
+           "The king may not castle out of check, through a square the other side attacks, or into check."]
+
+[[category]]
+id = "rules.en-passant"
+stage = 2
+title = "En passant"
+teaches = ["A pawn that moves two squares can be taken by a pawn beside it, as if it had moved one.",
+           "That capture is allowed only on the very next move."]
+
+[[category]]
+id = "rules.promotion"
+stage = 2
+title = "Promoting a pawn"
+teaches = ["A pawn that reaches the last row becomes a queen, a rook, a bishop or a knight.",
+           "Most of the time, a queen is best."]
+
+[[category]]
+id = "material.worth"
+stage = 3
+title = "What the pieces are worth"
+format = "choice"
+teaches = ["A pawn is worth 1, a knight 3, a bishop 3, a rook 5 and a queen 9.",
+           "When you can take one of several pieces and none can be taken back, take the one worth the most."]
+
+[[category]]
+id = "material.count"
+stage = 3
+title = "Counting material"
+format = "judge"
+teaches = ["Add up what the pieces of each side are worth: that is its material.",
+           "The king is not counted, since it is never taken."]
+
+[[category]]
+id = "material.safe-capture"
+stage = 3
+title = "A safe capture"
+format = "choice"
+teaches = ["Before you take a piece, look at what can take yours back.",
+           "A capture is safe when nothing can take back."]
 
 # ---- special moves, as the point of a combination -------------------------------------
 

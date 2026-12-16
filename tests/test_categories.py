@@ -64,7 +64,7 @@ def test_a_file_that_is_no_list_of_categories_is_refused_with_why(tmp_path, chan
 def test_a_game_lists_its_categories_beside_its_code_or_lists_none():
     chess = make_game("chess")
     assert file_of(chess).name == "categories.toml" and file_of(chess).parent.name == "chess"
-    assert len(categories_of(chess)) == 60
+    assert len(categories_of(chess)) == 77
     assert categories_of(make_game("toydrop")) == ()
 
 
@@ -72,10 +72,14 @@ def test_the_categories_of_chess_are_whole_and_each_theme_is_in_one():
     listed = categories_of(make_game("chess"))
     assert len({category.id for category in listed}) == len(listed)
     assert len({category.title for category in listed}) == len(listed)
-    assert {category.stage for category in listed} == set(range(2, 10))
-    themes = [theme for category in listed for theme in category.found["themes"]]
+    assert {category.stage for category in listed} == set(range(1, 10))
+    themes = [theme for category in listed for theme in category.found.get("themes", ())]
     assert len(set(themes)) == len(themes)          # a theme in two would never reach the second
-    assert {category.format for category in listed} == {"play"}
+    # The categories with no themes are those of the rules, of stages 1 to 3, which no
+    # puzzle is about: chess makes their problems itself.
+    rules = [category for category in listed if "themes" not in category.found]
+    assert len(rules) == 17 and {category.stage for category in rules} == {1, 2, 3}
+    assert {category.format for category in listed} == {"play", "judge", "choice"}
     # The last takes every puzzle that the others leave: Lichess gives each puzzle a goal.
     assert listed[-1].id == "calculation" and set(listed[-1].found["themes"]) == {
         "mate", "crushing", "advantage", "equality"}
@@ -102,7 +106,7 @@ def test_the_command_prints_the_categories_by_stage_with_their_counts_and_words(
     with pytest.raises(SystemExit) as stopped:
         main(["categories", "Chess-v0", "--words"])
     out = capsys.readouterr().out
-    assert stopped.value.code == 0 and out.startswith("chess: 60 categories; ")
+    assert stopped.value.code == 0 and out.startswith("chess: 77 categories; ")
     assert "stage 4\n" in out and "  tactics.fork " in out and "  The fork" in out
     assert "      One piece attacks two at once.\n" in out
     assert "test " in out and "teach " in out and "more " in out

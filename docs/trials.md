@@ -103,8 +103,14 @@ Here the positions where the answer is no are mates in two, which look like mate
 |---|---|---|
 | chess | `mate_in_1` | Can white give checkmate with one move? |
 | chess | `check` | Is white in check? |
+| chess | `checkmate` | Is white checkmated? |
+| chess | `stalemate` | Is it stalemate, with white to move? |
+| chess | `castle_short`, `castle_long` | Can white castle kingside now? Can white castle queenside now? |
+| chess | `en_passant` | Can white take en passant now? |
 | Go | `capture_in_1` | Can black capture a stone with one move? |
 | Go | `atari` | Can a stone of black be captured with one move? |
+
+`checkmate` and `stalemate` are about the position as it stands. In a puzzle the side to move still has a move, so both answers are no there; the positions of chess's `basics` pack are made so that half the answers are yes.
 
 A control is a `locate` trial: a cell is marked, and the participant brings the cursor to it and selects. It has the look of the other trials and the presses of a move, and nothing of the game to think about. Its cell is `control`.
 

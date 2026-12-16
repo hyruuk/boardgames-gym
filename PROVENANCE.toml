@@ -280,6 +280,14 @@ licence = "CC0-1.0"
 sha256 = "38047cd96f9287964fe46945b38b22dc7e4ada63a31ce46075c66de92182e00b"
 
 [[file]]
+path = "boardgames_gym/games/chess/packs/basics.jsonl.gz"
+what = "Chess problems made by this repository's generator from the rules alone, each answer given by python-chess."
+generator = "python -m boardgames_gym.games.chess.basics"
+author = "the boardgames-gym authors"
+licence = "CC0-1.0"
+sha256 = "c6644ff50592221bb36813a4bf5a5533f74874da583517f48366a5e58b2dbd19"
+
+[[file]]
 path = "boardgames_gym/games/chess/packs/core.jsonl.gz"
 what = "Chess problems made from Lichess's puzzle database, each checked with python-chess."
 source = "https://database.lichess.org/lichess_db_puzzle.csv.zst"

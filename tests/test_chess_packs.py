@@ -18,6 +18,8 @@ from boardgames_gym.problems.model import check
 
 GAME = make_game("chess")
 PACKS = packs_for(GAME)
+#: The packs made from Lichess's database; ``basics`` is made from the rules
+#: (tests/test_chess_basics.py).
 NAMES = ("core", "cursor", "mate-in-1", "mate-in-1-choice", "mate-in-1-judge", "tactics-easy",
          "tactics-hard", "tactics-medium")
 
@@ -41,12 +43,12 @@ def mates(board: chess.Board) -> list[str]:
 
 
 def test_chess_ships_its_packs_each_in_the_public_domain_and_from_lichess():
-    assert tuple(sorted(PACKS)) == NAMES
-    for pack in PACKS.values():
+    assert sorted(PACKS) == sorted((*NAMES, "basics"))
+    for pack in (PACKS[name] for name in NAMES):
         assert pack.header["licence"] == "CC0-1.0" and pack.header["game"] == "chess"
         assert pack.header["source"] == "https://database.lichess.org/#puzzles"
         assert len(pack.header["source_sha256"]) == 64
-    assert len({pack.header["source_sha256"] for pack in PACKS.values()}) == 1
+    assert len({PACKS[name].header["source_sha256"] for name in NAMES}) == 1
 
 
 def test_a_puzzle_takes_the_first_category_that_has_one_of_its_themes():
@@ -71,7 +73,8 @@ def test_the_core_bank_has_each_category_in_bands_of_ratings_and_one_category_a_
     cells = Counter((problem.labels["category"], problem.labels["band"]) for problem in core)
     assert 40_000 <= len(core) <= 90_000 and max(cells.values()) == generator.PER_CELL
     assert {category for category, _ in cells} == {category.id
-                                                   for category in generator.categories()}
+                                                   for category in generator.categories()
+                                                   if "themes" in category.found}
     assert {band for _, band in cells} == set(generator.BANDS)
     assert len({problem.id for problem in core}) == len(core)
     for problem in core[::97]:

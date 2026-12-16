@@ -68,7 +68,8 @@ class Problem:
     :ivar candidates: ``choice``: the moves offered, in the order of the option buttons.
     :ivar question: ``judge``: what is asked.
     :ivar answer: ``judge``: the right answer.
-    :ivar marks: ``judge``: cells and tiles pointed at with the question.
+    :ivar marks: cells and tiles pointed at on the board: with a question, or where a move
+        goes.
     :ivar target: ``locate``: the cell or tile to bring the cursor to.
     :ivar prompt: the words shown with the position, when the format's own do not suit.
     :ivar time_limit: seconds to answer in, when this problem has its own.

@@ -80,7 +80,12 @@ class Chess(Game):
     #: Twenty steps of 100 Elo, from a player who hangs every piece to a strong club player.
     staircase = tuple(f"stockfish?elo={elo}" for elo in range(100, 2001, 100))
     judgements = {"mate_in_1": "Can {side} give checkmate with one move?",
-                  "check": "Is {side} in check?"}
+                  "check": "Is {side} in check?",
+                  "checkmate": "Is {side} checkmated?",
+                  "stalemate": "Is it stalemate, with {side} to move?",
+                  "castle_short": "Can {side} castle kingside now?",
+                  "castle_long": "Can {side} castle queenside now?",
+                  "en_passant": "Can {side} take en passant now?"}
 
     def __init__(self, fen: str | None = None, chess960_index: int | None = None,
                  draws: str = "automatic") -> None:
@@ -182,9 +187,18 @@ class Chess(Game):
                    for piece, worth in _WORTH.items())
 
     def judge(self, state: State, judgement: str) -> bool:
+        """The answer of the rules: whether the side to move is in check, checkmated,
+        stalemated; whether it can castle on a side, or take en passant, with its next move;
+        whether one of its moves gives checkmate."""
         board = state.board
-        if judgement == "check":
-            return board.is_check()
+        plain = {"check": board.is_check, "checkmate": board.is_checkmate,
+                 "stalemate": board.is_stalemate, "en_passant": board.has_legal_en_passant}
+        if judgement in plain:
+            return plain[judgement]()
+        if judgement in ("castle_short", "castle_long"):
+            side = (board.is_kingside_castling if judgement == "castle_short"
+                    else board.is_queenside_castling)
+            return any(side(move) for move in board.legal_moves)
         if judgement != "mate_in_1":
             return super().judge(state, judgement)
         trial = board.copy(stack=False)

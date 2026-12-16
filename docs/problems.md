@@ -110,7 +110,8 @@ target = "e1"
 | `line` | `play` | The moves that solve it, in order. The participant plays the ones that are theirs to choose, the script the others. The last is the participant's |
 | `accept`, `any_win` | `play` | Other moves that are right for the last move; whether any move that wins the game at once is right |
 | `candidates` | `choice` | Two to four moves, in the order of the option buttons; exactly one `correct` |
-| `question`, `answer`, `marks` | `judge` | What is asked; `true` or `false`; cells pointed at with the question |
+| `question`, `answer` | `judge` | What is asked; `true` or `false` |
+| `marks` | all | Cells and tiles pointed at on the board: with a question, or where a move goes |
 | `target` | `locate` | The cell or tile to bring the cursor to |
 | `prompt`, `time_limit` | all | Words shown with the position; seconds to answer in |
 | `base_id`, `difficulty`, `covariates`, `labels`, `provenance` | all | The problem it was made from; how hard it is; what a design may match it on; what it is about; where it comes from |
@@ -123,7 +124,19 @@ Tools write packs as JSON lines (`.jsonl`, or `.jsonl.gz`): a first line `{"pack
 
 A game's packs are the files of the `packs` folder beside its code. Each is named by its file's name without the ending.
 
-Chess's packs come from [Lichess's puzzle database](https://database.lichess.org/#puzzles), which Lichess makes from its players' games, rates by how the people who try each puzzle do, and gives to the public domain (CC0):
+Chess has a pack made from its rules, for a course's first stages, and packs made from [Lichess's puzzle database](https://database.lichess.org/#puzzles).
+
+`basics` is this repository's own, given to the public domain (CC0-1.0): 2,496 problems made from the rules, 96 of each of 26 kinds, in the seventeen [categories](#categories) of stages 1 to 3. No puzzle is about these, since Lichess's easiest puzzle is already a mate in one. White is to move in each problem, and each question is about white, so the board is seen from white's side whatever the answer.
+
+| Stage | Kinds of problem |
+|---|---|
+| 1 | For each piece: move it to the marked square, which no other move reaches; and "Can the white rook go to the marked square?", where a square it cannot reach looks as if it could (on its line behind a piece, a square its way of moving misses, for the king a square the other side attacks). Take the one black piece that can be taken, which nothing guards |
+| 2 | "Is white in check?", where in the positions that are not a black piece seems to attack the king. "Is white checkmated?" and "Is it stalemate, with white to move?" after black's last move, which the script plays; where the answer is no, white has one to three moves. Mate a lone king in one move. Castle on the side named; "Can white castle kingside now?" and queenside, with the king and both rooks at home, where the noes are a piece between, a check and an attacked square in turn. Take en passant; "Can white take en passant now?" after black's last pawn move, of one square or two. Promote a pawn, to any piece |
+| 3 | Which of two to four captures, none of which can be taken back, wins the most. "Does white have more material?", where in half of the positions the side with more pieces has less material. Which capture is safe, when the others can be taken back by a piece worth less |
+
+Every judgement has as many yes as no. Each problem has its category, its stage, its pool and its kind (`labels`), and what a design may match it on (`covariates`). The file is what `python -m boardgames_gym.games.chess.basics` writes from its seed, in a few seconds; python-chess gives every answer.
+
+The other packs come from Lichess's database, which Lichess makes from its players' games, rates by how the people who try each puzzle do, and gives to the public domain (CC0):
 
 | Pack | Problems |
 |---|---|
@@ -162,14 +175,15 @@ teaches = ["One piece attacks two at once.", "The other side can save only one."
 themes = ["fork"]
 ```
 
-`teaches` holds the sentences of the category's lesson. `themes` is a key of chess's own: the Lichess themes that put a puzzle in the category. A puzzle takes the first category of the file that has one of its themes, so the narrow ones come first: a smothered mate in two is a smothered mate, and a fork in a rook endgame is a fork. A puzzle keeps the theme by which it fitted (`theme`) and every theme Lichess gives it (`themes`).
+`teaches` holds the sentences of the category's lesson, and `format` how its problems are mostly answered (`play` when it is not given). `themes` is a key of chess's own: the Lichess themes that put a puzzle in the category. A puzzle takes the first category of the file that has one of its themes, so the narrow ones come first: a smothered mate in two is a smothered mate, and a fork in a rook endgame is a fork. A puzzle keeps the theme by which it fitted (`theme`) and every theme Lichess gives it (`themes`). The categories of the rules have no themes: `basics` holds their problems.
 
-Chess has sixty categories:
+Chess has seventy-seven categories:
 
 | Stage | Categories |
 |---|---|
-| 2 | Mate in one |
-| 3 | The hanging piece |
+| 1 | The rook, the bishop, the queen, the king, the knight, the pawn; taking a piece |
+| 2 | Check, checkmate, stalemate, mating a lone king, castling, en passant, promoting a pawn; mate in one |
+| 3 | What the pieces are worth, counting material, a safe capture; the hanging piece |
 | 4 | The fork, the pin, the skewer, the discovered attack, the discovered check, the double check |
 | 5 | The back-rank mate, the smothered mate and seventeen more mates with a name; mate in two, mate in three |
 | 6 | Taking the defender, deflection, attraction, interference, clearance, the move in between, the x-ray, the trapped piece, the sacrifice |

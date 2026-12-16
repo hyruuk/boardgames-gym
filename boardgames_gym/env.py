@@ -1145,7 +1145,7 @@ class BoardEnv(gymnasium.Env):
         return self._tree.targets(tuple(self._episode.picked))
 
     def _pointed_at(self) -> tuple[str, ...]:
-        """What a problem points at on the board: a ``locate`` problem's target, a ``judge``
+        """What a problem points at on the board: a ``locate`` problem's target, another
         problem's marks."""
         problem = self._problem()
         if problem is None or not self._episode.previewed:
